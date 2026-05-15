@@ -1,0 +1,48 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "clb-app-334c2",
+          "appId": "1:541518623736:android:7445ea015897eeb4185c0d",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "clb-app-334c2",
+          "appId": "1:541518623736:ios:823165efd0d7bd03185c0d",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "clb-app-334c2",
+          "appId": "1:541518623736:ios:823165efd0d7bd03185c0d",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "clb-app-334c2",
+          "configurations": {
+            "android": "1:541518623736:android:7445ea015897eeb4185c0d",
+            "ios": "1:541518623736:ios:823165efd0d7bd03185c0d",
+            "macos": "1:541518623736:ios:823165efd0d7bd03185c0d",
+            "web": "1:541518623736:web:b53b83c5e13b1c63185c0d",
+            "windows": "1:541518623736:web:a9428a35c5c0f88f185c0d"
+          }
+        }
+      }
+    }
+  }
+}

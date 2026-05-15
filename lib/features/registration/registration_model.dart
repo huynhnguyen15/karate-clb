@@ -1,0 +1,90 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+// Mục đích tập luyện (FR-01)
+enum TrainingPurpose {
+  fitness('Tập thể thao / giữ sức khỏe'),
+  competition('Thi đấu / nâng cấp đai'),
+  selfDefense('Tự vệ'),
+  kids('Trẻ em học kỷ luật'),
+  other('Khác');
+
+  final String label;
+  const TrainingPurpose(this.label);
+
+  static TrainingPurpose fromString(String v) =>
+      TrainingPurpose.values.firstWhere((e) => e.name == v,
+          orElse: () => TrainingPurpose.other);
+}
+
+// Thời gian đã tập luyện (FR-01)
+enum TrainingDuration {
+  none('Chưa từng tập'),
+  lessThan6m('Dưới 6 tháng'),
+  sixTo12m('6 tháng – 1 năm'),
+  oneToThreeY('1 – 3 năm'),
+  moreThanThreeY('Trên 3 năm');
+
+  final String label;
+  const TrainingDuration(this.label);
+
+  static TrainingDuration fromString(String v) =>
+      TrainingDuration.values.firstWhere((e) => e.name == v,
+          orElse: () => TrainingDuration.none);
+}
+
+class RegistrationModel {
+  final String id;
+  final String fullName;
+  final String email;
+  final String phone;
+  final String address;
+  final DateTime visaExpiry;
+  final TrainingPurpose trainingPurpose;
+  final TrainingDuration trainingDuration;
+  final DateTime createdAt;
+
+  const RegistrationModel({
+    required this.id,
+    required this.fullName,
+    required this.email,
+    required this.phone,
+    required this.address,
+    required this.visaExpiry,
+    required this.trainingPurpose,
+    required this.trainingDuration,
+    required this.createdAt,
+  });
+
+  bool get isVisaExpired => visaExpiry.isBefore(DateTime.now());
+
+  bool get isVisaExpiringSoon =>
+      visaExpiry.isBefore(DateTime.now().add(const Duration(days: 30)));
+
+  factory RegistrationModel.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return RegistrationModel(
+      id: doc.id,
+      fullName: data['fullName'] as String,
+      email: data['email'] as String? ?? '',
+      phone: data['phone'] as String? ?? '',
+      address: data['address'] as String,
+      visaExpiry: (data['visaExpiry'] as Timestamp).toDate(),
+      trainingPurpose: TrainingPurpose.fromString(
+          data['trainingPurpose'] as String? ?? 'other'),
+      trainingDuration: TrainingDuration.fromString(
+          data['trainingDuration'] as String? ?? 'none'),
+      createdAt: (data['createdAt'] as Timestamp).toDate(),
+    );
+  }
+
+  Map<String, dynamic> toFirestore() => {
+        'fullName': fullName,
+        'email': email,
+        'phone': phone,
+        'address': address,
+        'visaExpiry': Timestamp.fromDate(visaExpiry),
+        'trainingPurpose': trainingPurpose.name,
+        'trainingDuration': trainingDuration.name,
+        'createdAt': Timestamp.fromDate(createdAt),
+      };
+}

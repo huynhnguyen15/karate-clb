@@ -1,0 +1,481 @@
+# CLB App — Hướng dẫn cho Claude Code
+
+## Tổng quan dự án
+
+Ứng dụng Flutter đa nền tảng quản lý câu lạc bộ võ thuật (Karate), bao gồm: lịch tập, đăng ký thành viên, thông báo, và quản lý quỹ.
+
+- **Backend:** Firebase (Firestore, Auth, FCM) + Cloud Functions (Node.js 20)
+- **Ngôn ngữ:** Dart 3.11.5+, Flutter stable
+- **State management:** Flutter Riverpod 2.5.0
+- **Navigation:** GoRouter 14.0.0
+
+---
+
+## Tech Stack
+
+| Thành phần | Thư viện / Phiên bản |
+|---|---|
+| UI | Flutter + Material Design 3 |
+| State management | flutter_riverpod 2.5.0 |
+| Navigation | go_router 14.0.0 |
+| Database | cloud_firestore 5.0.0 |
+| Auth | firebase_auth 5.0.0 |
+| Push notifications | firebase_messaging 15.0.0 |
+| Calendar | table_calendar 3.1.0 |
+| Localization | intl 0.19.0 (vi_VN) |
+| Local storage | shared_preferences 2.3.0 |
+
+---
+
+## Kiến trúc
+
+**Clean Architecture với Repository Pattern.** Mỗi feature có 3 lớp:
+
+```
+lib/
+├── core/
+│   ├── router/app_router.dart       # GoRouter — toàn bộ routing tập trung đây
+│   └── theme/app_theme.dart         # Material 3 theme
+├── features/
+│   ├── auth/                        # Login, auth state
+│   ├── schedule/                    # Lịch tập (calendar, session CRUD)
+│   ├── registration/                # Đăng ký thành viên
+│   ├── groups/                      # Quản lý nhóm
+│   ├── announcements/               # Thông báo
+│   ├── clubs/                       # Quản lý câu lạc bộ và tài khoản HLV
+│   ├── guest/                       # View công khai (không cần login)
+│   ├── fund/                        # Quản lý quỹ/học phí
+│   └── notifications/               # FCM service
+├── shared/
+│   └── widgets/                     # AppDrawer, LoadingWidget
+└── main.dart
+```
+
+- `*_model.dart` — Data class với `fromFirestore()` / `toFirestore()`
+- `*_repository.dart` — Tương tác Firestore
+- `*_provider.dart` — Riverpod providers (StreamProvider, StateProvider, etc.)
+
+**Provider chain mẫu (Schedule):**
+`sessionStream` → `filteredSessions` → `filteredSessionsByDate` → `selectedDaySessions`
+
+---
+
+## Hai luồng người dùng
+
+**Guest (chưa đăng nhập):**
+- `/guest/schedules` — Xem lịch tập công khai (lọc theo vùng/CLB, tìm kiếm)
+- `/guest/register` — Đăng ký thành viên mới
+- `/login` — Đăng nhập admin
+
+**Admin (đã đăng nhập):**
+- `/` — Calendar view lịch tập (tạo/sửa/xóa session)
+- `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
+- `/register` — Danh sách đăng ký thành viên
+- `/admin/clubs` — Tạo CLB và tài khoản HLV (password mặc định: `karate123`)
+- `/admin/groups` — Quản lý nhóm
+- `/admin/registrations` — Duyệt đăng ký
+- `/fund` — Quản lý quỹ và học phí
+
+---
+
+## Firebase / Backend
+
+**Project ID:** `clb-app-334c2` | Config: `lib/firebase_options.dart` | Rules: `firestore.rules`
+
+| Collection | Đọc | Ghi |
+|---|---|---|
+| `sessions` | Public | Authenticated |
+| `groups` | Public | Authenticated |
+| `announcements` | Public | Authenticated |
+| `clubs` | Public | Authenticated |
+| `club-members` | Authenticated | Create: public, Update/Delete: auth |
+| `registrations` | Authenticated | Create: public, Update/Delete: auth |
+
+**Cloud Functions** (`functions/index.js`):
+- `notifyOnSessionChange` — FCM tới topic `schedule_updates` khi session thay đổi
+- `notifyOnAnnouncement` — FCM tới topic `group_${id}` hoặc `all` khi có thông báo mới
+
+---
+
+## Design System
+
+### Theme gốc
+
+```dart
+// lib/core/theme/app_theme.dart
+ThemeData(
+  useMaterial3: true,
+  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),  // Blue 700
+  inputDecorationTheme: const InputDecorationTheme(filled: true),
+)
+```
+
+Tất cả màu sắc, typography, shape đều kế thừa từ Material 3 với seed color `#1565C0`.
+
+---
+
+### Màu sắc
+
+#### Bảng màu 10 màu (Club / Group)
+
+Dùng nhất quán cho tất cả CLB và nhóm:
+
+```dart
+static const _kPresetColors = [
+  Color(0xFFE53935),  // Đỏ
+  Color(0xFFFF6D00),  // Cam
+  Color(0xFFFFD600),  // Vàng
+  Color(0xFF43A047),  // Xanh lá
+  Color(0xFF00ACC1),  // Teal
+  Color(0xFF1E88E5),  // Xanh dương
+  Color(0xFF5E35B1),  // Tím
+  Color(0xFFD81B60),  // Hồng
+  Color(0xFF6D4C41),  // Nâu
+  Color(0xFF546E7A),  // Xám xanh
+];
+```
+
+#### Màu chữ trên nền động (tính theo luminance)
+
+```dart
+color.computeLuminance() > 0.4 ? Colors.black : Colors.white
+```
+
+#### Màu ngữ nghĩa (Semantic colors)
+
+| Trạng thái | Màu |
+|---|---|
+| Xóa / Nguy hiểm | `Colors.red[400]` hoặc `Colors.red` |
+| Đã thanh toán | `Colors.green.shade400` / `.shade700` |
+| Cảnh báo / Visa sắp hết | `Colors.orange.shade700` |
+| Visa hết hạn | `Colors.red` |
+| Thông tin | `Colors.blue` |
+| Tag "Tất cả" | `Colors.blue` |
+| Tag "Nhóm" | `Colors.orange` |
+
+#### Màu nền badge / tag (pattern)
+
+```dart
+Container(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+  decoration: BoxDecoration(
+    color: color.withValues(alpha: 0.15),
+    borderRadius: BorderRadius.circular(6),
+    border: Border.all(color: color.withValues(alpha: 0.5)),
+  ),
+  child: Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+)
+```
+
+#### Màu theo màn hình
+
+| Feature | Element | Màu |
+|---|---|---|
+| Schedule | Session chip | `clubColor` (dynamic) |
+| Schedule | Calendar today | `colorScheme.primary` + alpha 0.4 |
+| Fund | Paid cell | `Colors.green.shade400` bg |
+| Fund | Unpaid row | `Colors.yellow.shade50` bg, text `Colors.orange.shade800` |
+| Fund | Header | `colorScheme.primaryContainer` |
+| Registration | Avatar | `colorScheme.primaryContainer` bg |
+| Drawer | Header bg | `colorScheme.primary` |
+| Drawer | Selected item | `colorScheme.primary` text + icon |
+| Admin | Delete action | `Colors.red[400]` |
+
+---
+
+### Typography
+
+Dùng `Theme.of(context).textTheme.*` — không hardcode font size ngoại trừ các trường hợp ghi rõ dưới đây.
+
+| Style | Dùng ở đâu |
+|---|---|
+| `.headlineSmall` | Tiêu đề trang (Login, Register hero) |
+| `.titleLarge` | Tiêu đề dialog / drawer header |
+| `.titleMedium` | Date header, section header chính |
+| `.titleSmall` | Section divider label (bold + primary color) |
+| `.labelLarge` | Label form field, nhãn chọn nhóm |
+| `.bodyMedium` | Nội dung card, mô tả |
+| `.bodySmall` | Text phụ, count, helper |
+| `.labelSmall` | Section label trong drawer ("Quản trị") |
+
+**Các biến thể `.copyWith()` thường dùng:**
+
+```dart
+.headlineSmall?.copyWith(fontWeight: FontWeight.bold)
+.titleSmall?.copyWith(color: colorScheme.primary, fontWeight: FontWeight.bold)
+.bodyMedium?.copyWith(color: Colors.grey.shade600)
+.bodySmall?.copyWith(color: Colors.white70)
+```
+
+**Hardcoded font size** (chỉ dùng ở các component đặc biệt):
+
+| Component | Size | Weight |
+|---|---|---|
+| Club badge trong session | 10 | bold |
+| Calendar event chip | 9, height: 1.2 | bold |
+| Announcement title | 15 | bold |
+| Badge/tag text | 11 | bold |
+| Fund table header | 12 | bold |
+| Fund table cell | 12 | regular |
+| Club name chip | 13 | bold |
+
+---
+
+### Spacing
+
+#### Padding chuẩn
+
+| Value | Dùng ở đâu |
+|---|---|
+| `EdgeInsets.all(12)` | List item, card padding |
+| `EdgeInsets.all(16)` | Form screens, drawer indent |
+| `EdgeInsets.all(24)` | Login, session detail sheet, group form |
+| `EdgeInsets.symmetric(horizontal: 8, vertical: 2)` | Tag/badge |
+| `EdgeInsets.symmetric(horizontal: 10, vertical: 4)` | Club name chip |
+
+#### Gap chuẩn (SizedBox)
+
+| Height | Dùng ở đâu |
+|---|---|
+| `4` | Khoảng tối thiểu |
+| `8` | Separator nhỏ, giữa các section |
+| `12` | Giữa form fields |
+| `16` | Standard gap |
+| `20` | Admin action section |
+| `24` | Giữa các section lớn |
+| `32` | Hero spacing |
+
+| Width | Dùng ở đâu |
+|---|---|
+| `4` | Icon-to-text |
+| `8` | Tag inline |
+| `12` | Nút hành động |
+| `16` | Khoảng ngang lớn |
+
+#### BorderRadius chuẩn
+
+| Value | Dùng ở đâu |
+|---|---|
+| `circular(6)` | Badge, tag, club chip nhỏ |
+| `circular(8)` | Filter dropdown, switch tile, color picker preview |
+| `circular(12)` | Search bar |
+| `vertical(top: Radius.circular(16))` | Modal bottom sheet |
+| `BoxShape.circle` | Color picker dots (36×36px) |
+
+---
+
+### Components
+
+#### Screen structure chuẩn
+
+```dart
+Scaffold(
+  appBar: AppBar(title: const Text('Title')),
+  drawer: const AppDrawer(),  // nếu cần
+  body: asyncData.when(
+    loading: () => const Center(child: CircularProgressIndicator()),
+    error: (e, _) => Center(child: Text('Lỗi: $e')),
+    data: (list) => list.isEmpty
+      ? _emptyState()
+      : ListView.builder(...),
+  ),
+  floatingActionButton: isAdmin ? FloatingActionButton(onPressed: _add, child: const Icon(Icons.add)) : null,
+)
+```
+
+#### Form screen structure
+
+```dart
+Scaffold(
+  appBar: AppBar(title: Text(isEditing ? 'Sửa X' : 'Thêm X')),
+  body: Form(
+    key: _formKey,
+    child: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [/* fields, SizedBox(height:16) separators, submit button */],
+    ),
+  ),
+)
+```
+
+#### TextFormField chuẩn
+
+```dart
+TextFormField(
+  decoration: const InputDecoration(
+    labelText: 'Label *',
+    border: OutlineInputBorder(),
+    prefixIcon: Icon(Icons.icon),
+  ),
+  validator: (v) => (v == null || v.trim().isEmpty) ? 'Bắt buộc' : null,
+)
+```
+
+`filled: true` đã set global trong theme — không cần set lại.
+
+#### FilledButton chuẩn
+
+```dart
+// Primary
+FilledButton(
+  onPressed: _isLoading ? null : _submit,
+  child: _isLoading
+    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+    : const Text('Lưu'),
+)
+
+// Delete
+FilledButton(
+  style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
+  child: const Text('Xóa'),
+)
+```
+
+#### Modal Bottom Sheet chuẩn
+
+```dart
+showModalBottomSheet(
+  context: context,
+  isScrollControlled: true,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+  ),
+  builder: (_) => Padding(
+    padding: EdgeInsets.only(
+      left: 24, right: 24, top: 16,
+      bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(child: Container(
+          width: 40, height: 4,
+          decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+        )),
+        const SizedBox(height: 16),
+        // content
+      ],
+    ),
+  ),
+)
+```
+
+#### Empty state chuẩn
+
+```dart
+Center(
+  child: Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Icon(Icons.event_busy, size: 64, color: Colors.grey.shade300),
+      const SizedBox(height: 16),
+      Text('Chưa có dữ liệu', style: theme.textTheme.bodyMedium),
+      const SizedBox(height: 8),
+      Text('Thử thay đổi bộ lọc', style: TextStyle(color: Colors.grey.shade400)),
+    ],
+  ),
+)
+```
+
+#### Color picker (10 màu)
+
+```dart
+Wrap(
+  spacing: 8, runSpacing: 8,
+  children: _kPresetColors.map((color) {
+    final isSelected = _selectedColor.toARGB32() == color.toARGB32();
+    return GestureDetector(
+      onTap: () => setState(() => _selectedColor = color),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: 36, height: 36,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: isSelected ? Border.all(color: Colors.black, width: 3) : null,
+          boxShadow: isSelected ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 6)] : null,
+        ),
+        child: isSelected
+          ? Icon(Icons.check, size: 18, color: color.computeLuminance() > 0.4 ? Colors.black : Colors.white)
+          : null,
+      ),
+    );
+  }).toList(),
+)
+```
+
+#### CircleAvatar chuẩn
+
+```dart
+// Club/Group — dùng màu động
+CircleAvatar(
+  backgroundColor: color,
+  child: Text(name[0].toUpperCase(), style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+)
+
+// Member — dùng colorScheme
+CircleAvatar(
+  backgroundColor: colorScheme.primaryContainer,
+  child: Text(name[0].toUpperCase(), style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold)),
+)
+```
+
+---
+
+### Icons hay dùng
+
+| Ngữ cảnh | Icon |
+|---|---|
+| App branding | `Icons.sports_martial_arts` |
+| Email | `Icons.email_outlined` |
+| Password | `Icons.lock_outline` |
+| Tên / Người | `Icons.person_outline` |
+| Điện thoại | `Icons.phone_outlined` |
+| Địa chỉ | `Icons.home_outlined` |
+| Ngày tháng | `Icons.calendar_today` |
+| Giờ | `Icons.access_time` |
+| Địa điểm | `Icons.location_on` |
+| Ghi chú | `Icons.notes` |
+| Nhóm | `Icons.groups` / `Icons.group_outlined` |
+| Thêm mới (FAB) | `Icons.add` |
+| Sửa | `Icons.edit` / `Icons.edit_outlined` |
+| Xóa | `Icons.delete` / `Icons.delete_outline` |
+| Tìm kiếm | `Icons.search` |
+| Xóa search | `Icons.clear` |
+| Thông báo | `Icons.notifications` |
+| Lịch | `Icons.calendar_month` |
+| Đăng xuất | `Icons.logout` |
+| Success | `Icons.mark_email_read_outlined` (green, size 52) |
+| Cảnh báo | `Icons.warning_amber_outlined` |
+
+---
+
+### Responsive
+
+- Login screen: `ConstrainedBox(constraints: BoxConstraints(maxWidth: 400))` — giới hạn 400px
+- Form screens: `ListView(padding: EdgeInsets.all(16))` + keyboard avoidance via `viewInsets.bottom`
+- Time picker row: 2 `Expanded` trong `Row` — chia đều
+- Filter row: 2 `Expanded` trong `Row` — chia đều
+- Fund table: fixed column widths (`name: 110`, `month: 44`, `total: 72`), horizontal scroll
+- Không có breakpoint mobile/tablet/desktop hardcode — dùng fluid layout + Material 3
+
+---
+
+## Quy ước code
+
+- Riverpod: dùng `ref.watch()` trong widget, không dùng `setState` cho data từ Firestore
+- Firestore operations: đặt trong repository, không gọi trực tiếp từ screen
+- Locale: Vietnamese (`vi_VN`) — dùng `intl` cho format ngày/tháng (`DateFormat('dd/MM/yyyy')`)
+- Error message: hiển thị qua `SnackBar` hoặc validator field, không dùng dialog trừ action confirm
+
+---
+
+## Lệnh hay dùng
+
+```bash
+flutter pub get                      # Cài dependencies
+flutter run                          # Chạy app
+flutter analyze                      # Lint check
+cd functions && npm run serve        # Emulator Cloud Functions
+cd functions && npm run deploy       # Deploy Cloud Functions
+```

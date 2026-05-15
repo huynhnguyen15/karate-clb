@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "541518623736",
+    "project_id": "clb-app-334c2",
+    "storage_bucket": "clb-app-334c2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:541518623736:android:7445ea015897eeb4185c0d",
+        "android_client_info": {
+          "package_name": "com.example.clb_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFadX4prynFfwFhYc2axDbp6mG-GNGTaI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

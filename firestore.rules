@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /sessions/{sessionId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /groups/{groupId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /announcements/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /clubs/{clubId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /club-members/{docId} {
+      allow read: if request.auth != null;
+      allow create: if true;
+      allow update, delete: if request.auth != null;
+    }
+    match /registrations/{id} {
+      allow read: if request.auth != null;  // chỉ admin đọc
+      allow create: if true;                // ai cũng có thể đăng ký
+      allow update, delete: if request.auth != null;
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls /Users/huynhnguyenhoang/.pub-cache/bin/flutterfire)",
+      "Read(//Users/huynhnguyenhoang/.pub-cache/bin/**)",
+      "Bash(find /Users/huynhnguyenhoang -name \"*SRS*\" -o -name \"*karate*\" -o -name \"*srs*\" 2>/dev/null | grep -v \".git\" | head -20)",
+      "Read(//Users/huynhnguyenhoang/**)",
+      "WebFetch(domain:docs.google.com)",
+      "WebSearch",
+      "WebFetch(domain:doc-14-c0-sheets.googleusercontent.com)",
+      "Bash(curl -sL --max-time 30 -w \"\\\\n\\\\n---HTTP_STATUS:%{http_code}---\\\\n\" \"https://docs.google.com/spreadsheets/d/1L0v7dEuZ6wvIwcBdXlncw2YsnuST0sIMQnpo0Gopx4k/gviz/tq?tqx=out:csv&sheet=Sheet1\")",
+      "Bash(curl -sL --max-time 30 -w \"\\\\n\\\\n---HTTP_STATUS:%{http_code}---\\\\n\" \"https://docs.google.com/spreadsheets/d/1L0v7dEuZ6wvIwcBdXlncw2YsnuST0sIMQnpo0Gopx4k/export?format=csv&gid=0\")",
+      "Bash(curl -sL --max-time 30 -w \"\\\\n\\\\n---HTTP_STATUS:%{http_code}---\\\\n\" \"https://docs.google.com/spreadsheets/d/1L0v7dEuZ6wvIwcBdXlncw2YsnuST0sIMQnpo0Gopx4k/pub?output=csv&gid=1046579589\")",
+      "Bash(curl -sL --max-time 30 -w \"\\\\n\\\\n---HTTP_STATUS:%{http_code}---\\\\n\" \"https://docs.google.com/spreadsheets/d/1L0v7dEuZ6wvIwcBdXlncw2YsnuST0sIMQnpo0Gopx4k/gviz/tq?tqx=out:csv&gid=1046579589\")",
+      "Bash(curl -sL \"https://docs.google.com/spreadsheets/d/1L0v7dEuZ6wvIwcBdXlncw2YsnuST0sIMQnpo0Gopx4k/export?format=csv&gid=0\")",
+      "Skill(update-config)",
+      "Skill(update-config:*)",
+      "Bash(osascript -e 'display notification \"Claude Code cần bạn\" with title \"Claude Code\"')",
+      "Bash(echo \"exit: $?\")",
+      "Bash(flutter pub *)",
+      "Bash(flutter run *)",
+      "Bash(flutter analyze *)",
+      "Bash(pkill -f \"flutter run\")",
+      "Bash(pkill -f \"dart.*flutter\")"
+    ]
+  }
+}
