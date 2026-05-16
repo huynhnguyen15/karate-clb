@@ -4,7 +4,11 @@ import '../../features/announcements/announcement_form_screen.dart';
 import '../../features/announcements/announcement_model.dart';
 import '../../features/announcements/announcement_screen.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/clubs/admin_club_member_screen.dart';
 import '../../features/clubs/admin_club_screen.dart';
+import '../../features/coach/coach_group_screen.dart';
+import '../../features/coach/coach_member_screen.dart';
+import '../../features/coach/coach_registration_screen.dart';
 import '../../features/groups/admin_group_screen.dart';
 import '../../features/guest/guest_register_screen.dart';
 import '../../features/guest/guest_schedule_screen.dart';
@@ -57,6 +61,7 @@ final appRouter = GoRouter(
       path: '/groups/pick',
       builder: (context, state) => const GroupPickerScreen(),
     ),
+    // Admin routes
     GoRoute(
       path: '/admin/clubs',
       builder: (context, state) => const AdminClubScreen(),
@@ -66,8 +71,25 @@ final appRouter = GoRouter(
       builder: (context, state) => const AdminGroupScreen(),
     ),
     GoRoute(
+      path: '/admin/club-members',
+      builder: (context, state) => const AdminClubMemberScreen(),
+    ),
+    GoRoute(
       path: '/admin/registrations',
       builder: (context, state) => const AdminRegistrationScreen(),
+    ),
+    // Coach routes
+    GoRoute(
+      path: '/coach/groups',
+      builder: (context, state) => const CoachGroupScreen(),
+    ),
+    GoRoute(
+      path: '/coach/members',
+      builder: (context, state) => const CoachMemberScreen(),
+    ),
+    GoRoute(
+      path: '/coach/registrations',
+      builder: (context, state) => const CoachRegistrationScreen(),
     ),
     GoRoute(
       path: '/session/new',

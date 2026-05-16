@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../clubs/club_provider.dart';
 import 'group_model.dart';
 import 'group_provider.dart';
 
@@ -37,9 +38,18 @@ class AdminGroupScreen extends ConsumerWidget {
                               fontWeight: FontWeight.bold)),
                     ),
                     title: Text(group.name),
+                    subtitle: Text('${group.memberIds.length} thành viên',
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade600)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          icon: const Icon(Icons.people_outline),
+                          tooltip: 'Quản lý thành viên',
+                          onPressed: () => _showMembersSheet(
+                              context, group.id, group.name, group.color),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () => _showForm(context, ref, group),
@@ -72,6 +82,21 @@ class AdminGroupScreen extends ConsumerWidget {
     );
   }
 
+  void _showMembersSheet(
+      BuildContext context, String groupId, String groupName, Color groupColor) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (_) => _GroupMembersSheet(
+        groupId: groupId,
+        groupName: groupName,
+        groupColor: groupColor,
+      ),
+    );
+  }
+
   Future<void> _confirmDelete(
       BuildContext context, WidgetRef ref, GroupModel group) async {
     final confirmed = await showDialog<bool>(
@@ -96,6 +121,8 @@ class AdminGroupScreen extends ConsumerWidget {
     }
   }
 }
+
+// ── Form thêm/sửa nhóm ────────────────────────────────────────────────────
 
 class _GroupFormSheet extends ConsumerStatefulWidget {
   final GroupModel? group;
@@ -135,6 +162,7 @@ class _GroupFormSheetState extends ConsumerState<_GroupFormSheet> {
           name: _nameCtrl.text.trim(),
           colorValue: _selectedColor.toARGB32(),
           createdAt: widget.group!.createdAt,
+          memberIds: widget.group!.memberIds,
         ));
       } else {
         await repo.addGroup(GroupModel(
@@ -213,6 +241,139 @@ class _GroupFormSheetState extends ConsumerState<_GroupFormSheet> {
                     child: CircularProgressIndicator(
                         strokeWidth: 2, color: Colors.white))
                 : Text(widget.group != null ? 'Cập nhật' : 'Thêm nhóm'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Sheet quản lý thành viên nhóm ─────────────────────────────────────────
+
+class _GroupMembersSheet extends ConsumerWidget {
+  final String groupId;
+  final String groupName;
+  final Color groupColor;
+
+  const _GroupMembersSheet({
+    required this.groupId,
+    required this.groupName,
+    required this.groupColor,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groupsAsync = ref.watch(groupsStreamProvider);
+    final allMembersAsync = ref.watch(allClubMembersStreamProvider);
+
+    final group = groupsAsync.valueOrNull?.where((g) => g.id == groupId).firstOrNull;
+    final memberIds = group?.memberIds ?? [];
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.7,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, scrollController) => Column(
+        children: [
+          // Handle
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ),
+          // Header
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: groupColor,
+                  child: Text(
+                    groupName[0].toUpperCase(),
+                    style: TextStyle(
+                      color: groupColor.computeLuminance() > 0.4
+                          ? Colors.black87
+                          : Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(groupName,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                      Text('${memberIds.length} thành viên',
+                          style: TextStyle(
+                              fontSize: 12, color: Colors.grey.shade600)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          // Member list
+          Expanded(
+            child: allMembersAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Lỗi: $e')),
+              data: (members) => members.isEmpty
+                  ? Center(
+                      child: Text('Chưa có thành viên nào trong hệ thống',
+                          style: TextStyle(color: Colors.grey.shade500)),
+                    )
+                  : ListView.builder(
+                      controller: scrollController,
+                      itemCount: members.length,
+                      itemBuilder: (context, i) {
+                        final m = members[i];
+                        final inGroup = memberIds.contains(m.id);
+                        return CheckboxListTile(
+                          value: inGroup,
+                          onChanged: (_) async {
+                            final repo = ref.read(groupRepositoryProvider);
+                            if (inGroup) {
+                              await repo.removeMemberFromGroup(groupId, m.id);
+                            } else {
+                              await repo.addMemberToGroup(groupId, m.id);
+                            }
+                          },
+                          secondary: CircleAvatar(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primaryContainer,
+                            radius: 18,
+                            child: Text(
+                              m.memberName[0].toUpperCase(),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          title: Text(m.memberName,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w500)),
+                          subtitle: Text('${m.clubName} · ${m.regionName}',
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey.shade600)),
+                        );
+                      },
+                    ),
+            ),
           ),
         ],
       ),

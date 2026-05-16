@@ -42,6 +42,9 @@ class RegistrationModel {
   final TrainingPurpose trainingPurpose;
   final TrainingDuration trainingDuration;
   final DateTime createdAt;
+  final String status;
+  final String? clubId;
+  final String? clubName;
 
   const RegistrationModel({
     required this.id,
@@ -53,12 +56,34 @@ class RegistrationModel {
     required this.trainingPurpose,
     required this.trainingDuration,
     required this.createdAt,
+    this.status = 'pending',
+    this.clubId,
+    this.clubName,
   });
 
   bool get isVisaExpired => visaExpiry.isBefore(DateTime.now());
 
   bool get isVisaExpiringSoon =>
       visaExpiry.isBefore(DateTime.now().add(const Duration(days: 30)));
+
+  bool get isApproved => status == 'approved';
+
+  RegistrationModel copyWith({String? status}) {
+    return RegistrationModel(
+      id: id,
+      fullName: fullName,
+      email: email,
+      phone: phone,
+      address: address,
+      visaExpiry: visaExpiry,
+      trainingPurpose: trainingPurpose,
+      trainingDuration: trainingDuration,
+      createdAt: createdAt,
+      status: status ?? this.status,
+      clubId: clubId,
+      clubName: clubName,
+    );
+  }
 
   factory RegistrationModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -74,6 +99,9 @@ class RegistrationModel {
       trainingDuration: TrainingDuration.fromString(
           data['trainingDuration'] as String? ?? 'none'),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
+      status: (data['status'] as String?) ?? 'pending',
+      clubId: data['clubId'] as String?,
+      clubName: data['clubName'] as String?,
     );
   }
 
@@ -86,5 +114,8 @@ class RegistrationModel {
         'trainingPurpose': trainingPurpose.name,
         'trainingDuration': trainingDuration.name,
         'createdAt': Timestamp.fromDate(createdAt),
+        'status': status,
+        if (clubId != null) 'clubId': clubId,
+        if (clubName != null) 'clubName': clubName,
       };
 }

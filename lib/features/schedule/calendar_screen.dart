@@ -32,6 +32,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = ref.watch(isAdminProvider);
+    final isCoach = ref.watch(isCoachProvider);
     final sessionsAsync = ref.watch(sessionsStreamProvider);
     final sessionsByDate = ref.watch(filteredSessionsByDateProvider);
     final selectedSessions = ref.watch(selectedDaySessionsProvider);
@@ -153,7 +154,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ],
         ),
       ),
-      floatingActionButton: isAdmin
+      floatingActionButton: (isAdmin || isCoach)
           ? FloatingActionButton(
               onPressed: () =>
                   context.push('/session/new', extra: _selectedDay),

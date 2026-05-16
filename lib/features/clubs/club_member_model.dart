@@ -29,15 +29,15 @@ class ClubMemberModel {
     final data = doc.data() as Map<String, dynamic>;
     return ClubMemberModel(
       id: doc.id,
-      clubId: data['clubId'] as String,
-      clubName: data['clubName'] as String,
-      regionId: data['regionId'] as String,
-      regionName: data['regionName'] as String,
-      userId: data['userId'] as String,
-      memberName: data['memberName'] as String,
-      memberEmail: data['memberEmail'] as String,
+      clubId: (data['clubId'] as String?) ?? '',
+      clubName: (data['clubName'] as String?) ?? '',
+      regionId: (data['regionId'] as String?) ?? '',
+      regionName: (data['regionName'] as String?) ?? '',
+      userId: (data['userId'] as String?) ?? '',
+      memberName: (data['memberName'] as String?) ?? '',
+      memberEmail: (data['memberEmail'] as String?) ?? '',
       status: (data['status'] as String?) ?? 'pending',
-      joinedAt: (data['joinedAt'] as Timestamp).toDate(),
+      joinedAt: (data['joinedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
 

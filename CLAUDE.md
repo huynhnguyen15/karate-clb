@@ -37,12 +37,13 @@ lib/
 │   ├── router/app_router.dart       # GoRouter — toàn bộ routing tập trung đây
 │   └── theme/app_theme.dart         # Material 3 theme
 ├── features/
-│   ├── auth/                        # Login, auth state
+│   ├── auth/                        # Login, auth state, RBAC providers
 │   ├── schedule/                    # Lịch tập (calendar, session CRUD)
-│   ├── registration/                # Đăng ký thành viên
+│   ├── registration/                # Đăng ký thành viên (admin)
 │   ├── groups/                      # Quản lý nhóm
 │   ├── announcements/               # Thông báo
 │   ├── clubs/                       # Quản lý câu lạc bộ và tài khoản HLV
+│   ├── coach/                       # Màn hình HLV (nhóm, thành viên, đăng ký)
 │   ├── guest/                       # View công khai (không cần login)
 │   ├── fund/                        # Quản lý quỹ/học phí
 │   └── notifications/               # FCM service
@@ -60,21 +61,126 @@ lib/
 
 ---
 
-## Hai luồng người dùng
+## Bốn vai trò người dùng
 
-**Guest (chưa đăng nhập):**
+### Role values (Firestore `users/{uid}.role`)
+
+| Role | Giá trị | Mô tả |
+|---|---|---|
+| Guest | `null` (chưa đăng nhập) | Xem công khai |
+| Thành viên | `'member_user'` | Xem lịch/thông báo của CLB và nhóm mình |
+| Huấn luyện viên | `'coach'` | Quản lý CLB được giao |
+| Quản trị viên | `'admin'` | Toàn quyền |
+
+Mặc định: nếu user đã đăng nhập nhưng chưa có doc trong `users`, role = `'admin'`.
+
+### RBAC Providers (`lib/features/auth/auth_provider.dart`)
+
+```dart
+userProfileProvider       // StreamProvider<Map<String,dynamic>?> — Firestore users/{uid}
+userRoleProvider          // Provider<String?> — 'admin' | 'coach' | 'member_user' | null
+isAdminProvider           // Provider<bool>
+isCoachProvider           // Provider<bool>
+isMemberProvider          // Provider<bool>
+isGuestProvider           // Provider<bool> — true khi chưa đăng nhập
+isAuthenticatedProvider   // Provider<bool>
+currentUserClubIdProvider // Provider<String?> — clubId từ profile HLV/thành viên
+currentUserRegionIdProvider // Provider<String?> — regionId từ profile
+```
+
+### Màn hình theo vai trò
+
+**Guest:**
 - `/guest/schedules` — Xem lịch tập công khai (lọc theo vùng/CLB, tìm kiếm)
 - `/guest/register` — Đăng ký thành viên mới
-- `/login` — Đăng nhập admin
+- `/login` — Đăng nhập
 
-**Admin (đã đăng nhập):**
+**Thành viên (`member_user`):**
+- `/` — Lịch tập (lịch công khai vùng + lịch nhóm của mình, không tạo/sửa)
+- `/announcements` — Thông báo (CLB của mình + nhóm của mình, chỉ đọc)
+- `/groups/pick` — Nhóm của tôi
+
+**Huấn luyện viên (`coach`):**
+- `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa)
+- `/announcements` — Thông báo CLB (tạo/sửa/xóa)
+- `/coach/groups` — Quản lý nhóm CLB
+- `/coach/members` — Thành viên CLB
+- `/coach/registrations` — Duyệt đăng ký thành viên (pending `club-members`)
+- `/groups/pick` — Nhóm của tôi
+
+**Quản trị viên (`admin`):**
 - `/` — Calendar view lịch tập (tạo/sửa/xóa session)
 - `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
 - `/register` — Danh sách đăng ký thành viên
 - `/admin/clubs` — Tạo CLB và tài khoản HLV (password mặc định: `karate123`)
 - `/admin/groups` — Quản lý nhóm
-- `/admin/registrations` — Duyệt đăng ký
+- `/admin/club-members` — Thành viên CLB (toàn hệ thống)
+- `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
 - `/fund` — Quản lý quỹ và học phí
+
+### Form đăng ký thành viên (`/guest/register`)
+
+**Validation rules:**
+
+| Field | Rule |
+|---|---|
+| Họ và tên | Bắt buộc, không được trống |
+| Email | Regex `^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$` — hỗ trợ multi-level domain (`vti.com.vn`, `co.jp`) |
+| Số điện thoại | Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
+| Địa chỉ | Bắt buộc, không được trống |
+| Khu vực | Bắt buộc, chọn từ `clubsStreamProvider` (unique regionId) — auto-select Kanto |
+| Câu lạc bộ | Bắt buộc, lọc theo khu vực đã chọn — auto-select Akabane |
+| Loại visa | `DropdownButtonFormField<String>` — 5 lựa chọn cố định: Du học sinh, Kĩ sư, Thực tập sinh, Gino, Vĩnh trú |
+| Thời hạn visa | Date picker, bắt buộc, validate riêng ngoài `Form.validate()` |
+| Mục đích tập luyện | `DropdownButtonFormField<GuestTrainingPurpose>` |
+| Kinh nghiệm | `DropdownButtonFormField<GuestTrainingExperience>` |
+| Mật khẩu | Tối thiểu 6 ký tự |
+| Xác nhận mật khẩu | Phải khớp với mật khẩu |
+
+**Tab navigation:** Tất cả `TextFormField` có `textInputAction: TextInputAction.next` + `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()`. Field cuối (`Xác nhận mật khẩu`) dùng `TextInputAction.done`.
+
+### Luồng đăng ký thành viên mới (Guest → Admin)
+
+1. **Guest đăng ký** tại `/guest/register`:
+   - Chọn khu vực → chọn CLB (auto-select Kanto + Akabane mặc định)
+   - Điền thông tin cá nhân, visa, mật khẩu
+   - Submit: tạo Firebase Auth user → ghi `users/{uid}` (role=`member_user`) → ghi `club-members` (status=`pending`)
+   - **Lưu ý**: `createUserWithEmailAndPassword` tự đăng nhập user mới, thay thế session hiện tại
+
+2. **Admin duyệt** tại `/admin/registrations`:
+   - Filter: Khu vực (từ `kChihoList`) + Câu lạc bộ (từ `clubsStreamProvider`, lọc theo khu vực)
+   - Data source: `allClubMembersStreamProvider` (collection `club-members`) — **không** phải collection `registrations`
+   - Approve: `updateMemberStatus(id, 'active')` | Reject: `deleteMember(id)`
+   - Mỗi card hiển thị: tên, email, badge CLB (primary color), badge khu vực (orange), ngày đăng ký
+
+### Scoping dữ liệu
+
+Các model sau có `clubId` và/hoặc `regionId` để phân quyền dữ liệu theo CLB:
+
+| Model | Trường thêm |
+|---|---|
+| `SessionModel` | `clubId?`, `regionId?` |
+| `AnnouncementModel` | `clubId?` |
+| `GroupModel` | `clubId?` |
+| `RegistrationModel` | `clubId?`, `clubName?` |
+| `ClubMemberModel` | `clubId` (existing) |
+
+Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ `currentUserClubIdProvider`/`currentUserRegionIdProvider`.
+
+### Coach user doc (tạo khi admin tạo CLB)
+
+```dart
+await AuthRepository().saveUserProfile(coachUid, {
+  'role': 'coach',
+  'clubId': clubId,           // Firestore doc ID của CLB
+  'clubName': '...',
+  'regionId': '...',
+  'regionName': '...',
+  'coachName': '...',
+  'coachEmail': '...',
+  'createdAt': Timestamp.fromDate(DateTime.now()),
+});
+```
 
 ---
 
@@ -89,7 +195,7 @@ lib/
 | `announcements` | Public | Authenticated |
 | `clubs` | Public | Authenticated |
 | `club-members` | Authenticated | Create: public, Update/Delete: auth |
-| `registrations` | Authenticated | Create: public, Update/Delete: auth |
+| `registrations` | Authenticated | Create: public, Update/Delete: auth | ⚠️ Legacy — không còn dùng cho luồng đăng ký mới |
 
 **Cloud Functions** (`functions/index.js`):
 - `notifyOnSessionChange` — FCM tới topic `schedule_updates` khi session thay đổi
@@ -279,7 +385,7 @@ Scaffold(
       ? _emptyState()
       : ListView.builder(...),
   ),
-  floatingActionButton: isAdmin ? FloatingActionButton(onPressed: _add, child: const Icon(Icons.add)) : null,
+  floatingActionButton: (isAdmin || isCoach) ? FloatingActionButton(onPressed: _add, child: const Icon(Icons.add)) : null,
 )
 ```
 
@@ -307,11 +413,46 @@ TextFormField(
     border: OutlineInputBorder(),
     prefixIcon: Icon(Icons.icon),
   ),
+  textInputAction: TextInputAction.next,
+  onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
   validator: (v) => (v == null || v.trim().isEmpty) ? 'Bắt buộc' : null,
 )
 ```
 
 `filled: true` đã set global trong theme — không cần set lại.
+
+**Tab navigation:** Mỗi `TextFormField` PHẢI có `textInputAction: TextInputAction.next` và `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()` để Tab/Enter chuyển sang field tiếp theo. Field cuối dùng `TextInputAction.done`.
+
+#### Form row — 2 component trên 1 dòng
+
+Dùng khi 2 field liên quan và đủ ngắn để đặt song song (ví dụ: ngày + giờ, tỉnh + quận, học phí + đơn vị).
+
+```dart
+Row(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    Expanded(
+      child: TextFormField(
+        decoration: const InputDecoration(labelText: 'Field A *', border: OutlineInputBorder()),
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+      ),
+    ),
+    const SizedBox(width: 12),
+    Expanded(
+      child: TextFormField(  // hoặc DropdownButtonFormField
+        decoration: const InputDecoration(labelText: 'Field B *', border: OutlineInputBorder()),
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+      ),
+    ),
+  ],
+)
+```
+
+- Khoảng cách giữa 2 field: `SizedBox(width: 12)`
+- `crossAxisAlignment: CrossAxisAlignment.start` để error text không đẩy lệch nhau
+- `DropdownButtonFormField` trong row không cần `textInputAction` — Tab tự chuyển qua focus traversal
 
 #### FilledButton chuẩn
 

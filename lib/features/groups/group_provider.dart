@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../auth/auth_provider.dart';
 import 'group_model.dart';
 import 'group_repository.dart';
 
@@ -10,6 +11,17 @@ final groupRepositoryProvider = Provider<GroupRepository>((ref) {
 
 final groupsStreamProvider = StreamProvider<List<GroupModel>>((ref) {
   return ref.watch(groupRepositoryProvider).groupsStream();
+});
+
+// Group IDs that the current user (member/coach) belongs to
+final currentUserGroupIdsProvider = Provider<Set<String>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return {};
+  final groups = ref.watch(groupsStreamProvider).valueOrNull ?? [];
+  return groups
+      .where((g) => g.memberIds.contains(user.uid))
+      .map((g) => g.id)
+      .toSet();
 });
 
 // IDs các group user đã chọn, lưu local

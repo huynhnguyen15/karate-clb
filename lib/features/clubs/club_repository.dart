@@ -12,7 +12,21 @@ class ClubRepository {
         .map((snap) => snap.docs.map(ClubModel.fromFirestore).toList());
   }
 
-  Future<void> addClub(ClubModel club) async {
-    await _collection.add(club.toFirestore());
+  Future<String> addClub(ClubModel club) async {
+    final doc = await _collection.add(club.toFirestore());
+    return doc.id;
+  }
+
+  Future<void> updateClub(ClubModel club) async {
+    await _collection.doc(club.id).update({
+      'name': club.name,
+      'regionId': club.regionId,
+      'regionName': club.regionName,
+      'coachName': club.coachName,
+    });
+  }
+
+  Future<void> deleteClub(String id) async {
+    await _collection.doc(id).delete();
   }
 }

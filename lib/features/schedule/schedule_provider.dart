@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/auth_provider.dart';
 import '../groups/group_provider.dart';
 import 'schedule_repository.dart';
 import 'session_model.dart';
@@ -23,12 +24,32 @@ final sessionsByDateProvider = Provider<Map<DateTime, List<SessionModel>>>((ref)
   return map;
 });
 
-// Sessions filtered theo group user đã chọn
+// Sessions filtered theo role và group user đã chọn
 final filteredSessionsProvider = Provider<List<SessionModel>>((ref) {
   final all = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
   final selectedIds = ref.watch(selectedGroupIdsProvider);
-  if (selectedIds.isEmpty) return all;
-  return all.where((s) {
+  final isMember = ref.watch(isMemberProvider);
+  final userRegionId = ref.watch(currentUserRegionIdProvider);
+  final userGroupIds = ref.watch(currentUserGroupIdsProvider);
+
+  List<SessionModel> visible;
+
+  if (isMember) {
+    visible = all.where((s) {
+      // Public session of clubs in the same region
+      final isPublicInRegion = s.groupIds.contains('all') &&
+          (s.regionId == null || s.regionId == userRegionId);
+      // Private session for a group the member belongs to
+      final isForMyGroup = s.groupIds.any((id) => userGroupIds.contains(id));
+      return isPublicInRegion || isForMyGroup;
+    }).toList();
+  } else {
+    visible = all;
+  }
+
+  // Apply user's manual group filter on top
+  if (selectedIds.isEmpty) return visible;
+  return visible.where((s) {
     if (s.groupIds.contains('all')) return true;
     return s.groupIds.any((id) => selectedIds.contains(id));
   }).toList();

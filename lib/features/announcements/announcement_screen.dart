@@ -14,6 +14,8 @@ class AnnouncementScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isAdmin = ref.watch(isAdminProvider);
+    final isCoach = ref.watch(isCoachProvider);
+    final canManage = isAdmin || isCoach;
     final announcements = ref.watch(filteredAnnouncementsProvider);
     final isLoading =
         ref.watch(announcementsStreamProvider).isLoading;
@@ -31,7 +33,7 @@ class AnnouncementScreen extends ConsumerWidget {
                   itemBuilder: (context, i) =>
                       _AnnouncementCard(announcement: announcements[i]),
                 ),
-      floatingActionButton: isAdmin
+      floatingActionButton: canManage
           ? FloatingActionButton(
               onPressed: () => context.push('/announcements/new'),
               child: const Icon(Icons.add),
@@ -48,6 +50,8 @@ class _AnnouncementCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isAdmin = ref.watch(isAdminProvider);
+    final isCoach = ref.watch(isCoachProvider);
+    final canManage = isAdmin || isCoach;
     final dateStr =
         DateFormat('dd/MM/yyyy HH:mm').format(announcement.createdAt);
 
@@ -70,7 +74,7 @@ class _AnnouncementCard extends ConsumerWidget {
                 else
                   _Tag('Nhóm (${announcement.groupIds.length})',
                       Colors.orange),
-                if (isAdmin) ...[
+                if (canManage) ...[
                   const SizedBox(width: 4),
                   InkWell(
                     onTap: () => context.push('/announcements/edit',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../auth/auth_provider.dart';
 import '../groups/group_provider.dart';
 import 'announcement_model.dart';
 import 'announcement_provider.dart';
@@ -52,6 +53,7 @@ class _AnnouncementFormScreenState
     final groupIds =
         _sendToAll ? ['all'] : _selectedGroupIds.toList();
 
+    final coachClubId = ref.read(currentUserClubIdProvider);
     final repo = ref.read(announcementRepositoryProvider);
     try {
       if (_isEditing) {
@@ -60,6 +62,7 @@ class _AnnouncementFormScreenState
           title: _titleCtrl.text.trim(),
           body: _bodyCtrl.text.trim(),
           groupIds: groupIds,
+          clubId: coachClubId ?? widget.announcement!.clubId,
           createdAt: widget.announcement!.createdAt,
         ));
       } else {
@@ -68,6 +71,7 @@ class _AnnouncementFormScreenState
           title: _titleCtrl.text.trim(),
           body: _bodyCtrl.text.trim(),
           groupIds: groupIds,
+          clubId: coachClubId,
           createdAt: DateTime.now(),
         ));
       }
@@ -85,6 +89,8 @@ class _AnnouncementFormScreenState
   @override
   Widget build(BuildContext context) {
     final groupsAsync = ref.watch(groupsStreamProvider);
+    final isCoach = ref.watch(isCoachProvider);
+    final coachClubId = ref.watch(currentUserClubIdProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -133,35 +139,40 @@ class _AnnouncementFormScreenState
               groupsAsync.when(
                 loading: () => const CircularProgressIndicator(),
                 error: (e, _) => Text('Lỗi: $e'),
-                data: (groups) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Chọn nhóm:',
-                        style: Theme.of(context).textTheme.labelLarge),
-                    const SizedBox(height: 8),
-                    ...groups.map((g) => CheckboxListTile(
-                          dense: true,
-                          secondary: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: g.color,
-                            child: Text(g.name[0].toUpperCase(),
-                                style: TextStyle(
-                                    color: g.textColor,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold)),
-                          ),
-                          title: Text(g.name),
-                          value: _selectedGroupIds.contains(g.id),
-                          onChanged: (_) => setState(() {
-                            if (_selectedGroupIds.contains(g.id)) {
-                              _selectedGroupIds.remove(g.id);
-                            } else {
-                              _selectedGroupIds.add(g.id);
-                            }
-                          }),
-                        )),
-                  ],
-                ),
+                data: (groups) {
+                  final visibleGroups = isCoach
+                      ? groups.where((g) => g.clubId == coachClubId).toList()
+                      : groups;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Chọn nhóm:',
+                          style: Theme.of(context).textTheme.labelLarge),
+                      const SizedBox(height: 8),
+                      ...visibleGroups.map((g) => CheckboxListTile(
+                            dense: true,
+                            secondary: CircleAvatar(
+                              radius: 14,
+                              backgroundColor: g.color,
+                              child: Text(g.name[0].toUpperCase(),
+                                  style: TextStyle(
+                                      color: g.textColor,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            title: Text(g.name),
+                            value: _selectedGroupIds.contains(g.id),
+                            onChanged: (_) => setState(() {
+                              if (_selectedGroupIds.contains(g.id)) {
+                                _selectedGroupIds.remove(g.id);
+                              } else {
+                                _selectedGroupIds.add(g.id);
+                              }
+                            }),
+                          )),
+                    ],
+                  );
+                },
               ),
             ],
             const SizedBox(height: 24),

@@ -17,10 +17,25 @@ class GroupRepository {
   }
 
   Future<void> updateGroup(GroupModel group) async {
-    await _collection.doc(group.id).update(group.toFirestore());
+    await _collection.doc(group.id).update({
+      'name': group.name,
+      'colorValue': group.colorValue,
+    });
   }
 
   Future<void> deleteGroup(String id) async {
     await _collection.doc(id).delete();
+  }
+
+  Future<void> addMemberToGroup(String groupId, String memberId) async {
+    await _collection.doc(groupId).update({
+      'memberIds': FieldValue.arrayUnion([memberId]),
+    });
+  }
+
+  Future<void> removeMemberFromGroup(String groupId, String memberId) async {
+    await _collection.doc(groupId).update({
+      'memberIds': FieldValue.arrayRemove([memberId]),
+    });
   }
 }

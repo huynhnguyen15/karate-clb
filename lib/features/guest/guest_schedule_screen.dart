@@ -23,6 +23,8 @@ class _GuestScheduleScreenState extends ConsumerState<GuestScheduleScreen> {
     _searchCtrl.addListener(() {
       ref.read(guestSearchQueryProvider.notifier).state = _searchCtrl.text;
     });
+    ref.read(guestSelectedRegionProvider.notifier).state = 'Kanto';
+    ref.read(guestSelectedClubProvider.notifier).state = 'Akabane';
   }
 
   @override

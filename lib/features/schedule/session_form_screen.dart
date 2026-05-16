@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../auth/auth_provider.dart';
 import '../groups/group_provider.dart';
 import 'schedule_provider.dart';
 import 'session_model.dart';
@@ -119,6 +120,9 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
       final groupIds =
           _sendToAll ? ['all'] : _selectedGroupIds.toList();
 
+      final coachClubId = ref.read(currentUserClubIdProvider);
+      final coachRegionId = ref.read(currentUserRegionIdProvider);
+
       if (_isEditing) {
         final updated = widget.session!.copyWith(
           title: _titleCtrl.text.trim(),
@@ -130,6 +134,8 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
           clubName: _clubNameCtrl.text.trim(),
           clubColorValue: _selectedColor.toARGB32(),
           groupIds: groupIds,
+          clubId: coachClubId ?? widget.session!.clubId,
+          regionId: coachRegionId ?? widget.session!.regionId,
         );
         await repo.updateSession(updated);
       } else {
@@ -144,6 +150,8 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
           clubName: _clubNameCtrl.text.trim(),
           clubColorValue: _selectedColor.toARGB32(),
           groupIds: groupIds,
+          clubId: coachClubId,
+          regionId: coachRegionId,
           createdAt: now,
           updatedAt: now,
         );
@@ -163,6 +171,20 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isCoach = ref.watch(isCoachProvider);
+    final profile = ref.watch(userProfileProvider).valueOrNull;
+    final coachClubId = ref.watch(currentUserClubIdProvider);
+
+    // Pre-fill club name for coach when creating a new session
+    if (isCoach && !_isEditing && _clubNameCtrl.text.isEmpty) {
+      final coachClubName = profile?['clubName'] as String?;
+      if (coachClubName != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _clubNameCtrl.text = coachClubName);
+        });
+      }
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Sửa buổi tập' : 'Thêm buổi tập'),
@@ -251,10 +273,14 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _clubNameCtrl,
-              decoration: const InputDecoration(
+              readOnly: isCoach,
+              decoration: InputDecoration(
                 labelText: 'Tên CLB *',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.groups),
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.groups),
+                suffixIcon: isCoach
+                    ? const Icon(Icons.lock_outline, size: 18)
+                    : null,
               ),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Vui lòng nhập tên CLB' : null,
@@ -340,37 +366,42 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
               ref.watch(groupsStreamProvider).when(
                 loading: () => const CircularProgressIndicator(),
                 error: (e, _) => Text('Lỗi: $e'),
-                data: (groups) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
-                      child: Text('Chọn nhóm:',
-                          style: Theme.of(context).textTheme.labelLarge),
-                    ),
-                    ...groups.map((g) => CheckboxListTile(
-                          dense: true,
-                          secondary: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: g.color,
-                            child: Text(g.name[0].toUpperCase(),
-                                style: TextStyle(
-                                    color: g.textColor,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold)),
-                          ),
-                          title: Text(g.name),
-                          value: _selectedGroupIds.contains(g.id),
-                          onChanged: (_) => setState(() {
-                            if (_selectedGroupIds.contains(g.id)) {
-                              _selectedGroupIds.remove(g.id);
-                            } else {
-                              _selectedGroupIds.add(g.id);
-                            }
-                          }),
-                        )),
-                  ],
-                ),
+                data: (groups) {
+                  final visibleGroups = isCoach
+                      ? groups.where((g) => g.clubId == coachClubId).toList()
+                      : groups;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 4),
+                        child: Text('Chọn nhóm:',
+                            style: Theme.of(context).textTheme.labelLarge),
+                      ),
+                      ...visibleGroups.map((g) => CheckboxListTile(
+                            dense: true,
+                            secondary: CircleAvatar(
+                              radius: 14,
+                              backgroundColor: g.color,
+                              child: Text(g.name[0].toUpperCase(),
+                                  style: TextStyle(
+                                      color: g.textColor,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            title: Text(g.name),
+                            value: _selectedGroupIds.contains(g.id),
+                            onChanged: (_) => setState(() {
+                              if (_selectedGroupIds.contains(g.id)) {
+                                _selectedGroupIds.remove(g.id);
+                              } else {
+                                _selectedGroupIds.add(g.id);
+                              }
+                            }),
+                          )),
+                    ],
+                  );
+                },
               ),
             ],
             const SizedBox(height: 24),

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -10,8 +11,8 @@ import '../clubs/club_provider.dart';
 import 'guest_user_model.dart';
 import 'guest_user_repository.dart';
 
-final _emailRegex = RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$');
-final _vnPhoneRegex = RegExp(r'^(0[35789]\d{8})$');
+final _emailRegex = RegExp(r'^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$');
+final _jpPhoneRegex = RegExp(r'^\d{11}$');
 
 class GuestRegisterScreen extends ConsumerStatefulWidget {
   const GuestRegisterScreen({super.key});
@@ -27,11 +28,11 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
-  final _visaCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _confirmPassCtrl = TextEditingController();
 
   DateTime? _visaExpiredDate;
+  String? _selectedVisa;
   GuestTrainingPurpose _purpose = GuestTrainingPurpose.fitness;
   GuestTrainingExperience _experience = GuestTrainingExperience.lessThan6m;
   String? _selectedRegionId;
@@ -39,6 +40,7 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
   bool _obscurePass = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  bool _defaultsSet = false;
 
   @override
   void dispose() {
@@ -46,7 +48,6 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
-    _visaCtrl.dispose();
     _passCtrl.dispose();
     _confirmPassCtrl.dispose();
     super.dispose();
@@ -65,6 +66,10 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedVisa == null) {
+      _showError('Vui lòng chọn loại visa');
+      return;
+    }
     if (_visaExpiredDate == null) {
       _showError('Vui lòng chọn thời hạn visa');
       return;
@@ -82,14 +87,17 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
       final now = DateTime.now();
 
       // 1. Create Firebase Auth account
+      debugPrint('[Register] Step 1: Creating auth user for $email');
       final credential = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(
         email: email,
         password: _passCtrl.text,
       );
       final uid = credential.user!.uid;
+      debugPrint('[Register] Step 1 OK: uid=$uid');
 
       // 2. Create Firestore user document
+      debugPrint('[Register] Step 2: Saving user profile...');
       await GuestUserRepository().createUser(
         GuestUserModel(
           id: uid,
@@ -97,7 +105,7 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
           email: email,
           phoneNumber: _phoneCtrl.text.trim(),
           address: _addressCtrl.text.trim(),
-          visa: _visaCtrl.text.trim(),
+          visa: _selectedVisa!,
           visaExpiredDate: _visaExpiredDate!,
           trainingPurpose: _purpose,
           trainingExperience: _experience,
@@ -109,8 +117,10 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
           regionName: club.regionName,
         ),
       );
+      debugPrint('[Register] Step 2 OK: user profile saved');
 
       // 3. Create club-member record
+      debugPrint('[Register] Step 3: Adding club-member record (pending)...');
       await ref.read(clubMemberRepositoryProvider).addMember(
             ClubMemberModel(
               id: '',
@@ -125,6 +135,7 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
               joinedAt: now,
             ),
           );
+      debugPrint('[Register] Step 3 OK: club-member created with status=pending');
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -136,15 +147,17 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
         context.go('/guest/schedules');
       }
     } on FirebaseAuthException catch (e) {
+      debugPrint('[Register] FirebaseAuthException: ${e.code} - ${e.message}');
       final msg = switch (e.code) {
         'email-already-in-use' => 'Email này đã được sử dụng',
         'weak-password' => 'Mật khẩu quá yếu (tối thiểu 6 ký tự)',
         'invalid-email' => 'Email không hợp lệ',
         _ => 'Lỗi: ${e.message}',
       };
-      if (mounted) _showError(msg);
+      _showError(msg);
     } catch (e) {
-      if (mounted) _showError('Lỗi: $e');
+      debugPrint('[Register] Error: $e');
+      _showError('Lỗi: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -193,6 +206,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             TextFormField(
               controller: _nameCtrl,
               textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               decoration: const InputDecoration(
                 labelText: 'Họ và tên *',
                 border: OutlineInputBorder(),
@@ -208,6 +223,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             TextFormField(
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               decoration: const InputDecoration(
                 labelText: 'Email *',
                 border: OutlineInputBorder(),
@@ -230,20 +247,24 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             TextFormField(
               controller: _phoneCtrl,
               keyboardType: TextInputType.phone,
+              maxLength: 11,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              textInputAction: TextInputAction.next,
+              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               decoration: const InputDecoration(
                 labelText: 'Số điện thoại *',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.phone_outlined),
-                hintText: '09x xxxx xxxx',
-                helperText: 'Số điện thoại Việt Nam 10 chữ số',
+                hintText: '09012345678',
+                helperText: 'Số điện thoại Nhật 11 chữ số',
+                counterText: '',
               ),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
                   return 'Vui lòng nhập số điện thoại';
                 }
-                final digits = v.trim().replaceAll(RegExp(r'\s'), '');
-                if (!_vnPhoneRegex.hasMatch(digits)) {
-                  return 'SĐT không hợp lệ (VD: 0912345678)';
+                if (!_jpPhoneRegex.hasMatch(v.trim())) {
+                  return 'SĐT không hợp lệ — cần đúng 11 chữ số (VD: 09012345678)';
                 }
                 return null;
               },
@@ -254,6 +275,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             TextFormField(
               controller: _addressCtrl,
               maxLines: 2,
+              textInputAction: TextInputAction.next,
+              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               decoration: const InputDecoration(
                 labelText: 'Địa chỉ *',
                 border: OutlineInputBorder(),
@@ -273,6 +296,27 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Text('Không tải được danh sách CLB: $e'),
               data: (clubs) {
+                // Auto-select Kanto + Akabane on first load
+                if (!_defaultsSet && clubs.isNotEmpty) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    final akabane = clubs.firstWhere(
+                      (c) =>
+                          c.regionId == 'kanto' &&
+                          c.name.toLowerCase().contains('akabane'),
+                      orElse: () => clubs.firstWhere(
+                        (c) => c.regionId == 'kanto',
+                        orElse: () => clubs.first,
+                      ),
+                    );
+                    setState(() {
+                      _defaultsSet = true;
+                      _selectedRegionId = akabane.regionId;
+                      _selectedClub = akabane;
+                    });
+                  });
+                }
+
                 // Derive unique regions from available clubs
                 final regionMap = <String, String>{};
                 for (final c in clubs) {
@@ -347,18 +391,23 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             _SectionLabel('Thông tin Visa'),
             const SizedBox(height: 12),
 
-            // Visa
-            TextFormField(
-              controller: _visaCtrl,
+            // Loại visa
+            DropdownButtonFormField<String>(
+              value: _selectedVisa,
               decoration: const InputDecoration(
-                labelText: 'Visa *',
+                labelText: 'Loại visa *',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.credit_card_outlined),
-                hintText: 'VD: Visa 500, PR...',
               ),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Vui lòng nhập loại visa'
-                  : null,
+              items: const [
+                DropdownMenuItem(value: 'Du học sinh', child: Text('Du học sinh')),
+                DropdownMenuItem(value: 'Kĩ sư', child: Text('Kĩ sư')),
+                DropdownMenuItem(value: 'Thực tập sinh', child: Text('Thực tập sinh')),
+                DropdownMenuItem(value: 'Gino', child: Text('Gino')),
+                DropdownMenuItem(value: 'Vĩnh trú', child: Text('Vĩnh trú')),
+              ],
+              onChanged: (v) => setState(() => _selectedVisa = v),
+              validator: (v) => v == null ? 'Vui lòng chọn loại visa' : null,
             ),
             const SizedBox(height: 16),
 
@@ -440,6 +489,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             TextFormField(
               controller: _passCtrl,
               obscureText: _obscurePass,
+              textInputAction: TextInputAction.next,
+              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               decoration: InputDecoration(
                 labelText: 'Mật khẩu *',
                 border: const OutlineInputBorder(),
@@ -462,6 +513,7 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             TextFormField(
               controller: _confirmPassCtrl,
               obscureText: _obscureConfirm,
+              textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 labelText: 'Xác nhận mật khẩu *',
                 border: const OutlineInputBorder(),

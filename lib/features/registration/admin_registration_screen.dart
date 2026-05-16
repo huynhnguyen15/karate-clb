@@ -2,130 +2,258 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import 'registration_model.dart';
-import 'registration_provider.dart';
+import '../clubs/chiho_constants.dart';
+import '../clubs/club_member_model.dart';
+import '../clubs/club_provider.dart';
 
-class AdminRegistrationScreen extends ConsumerWidget {
+class AdminRegistrationScreen extends ConsumerStatefulWidget {
   const AdminRegistrationScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final registrationsAsync = ref.watch(registrationsStreamProvider);
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Danh sách đăng ký')),
-      body: registrationsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Lỗi: $e')),
-        data: (list) => list.isEmpty
-            ? const Center(child: Text('Chưa có đăng ký nào'))
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: list.length,
-                itemBuilder: (context, i) =>
-                    _RegistrationCard(r: list[i], ref: ref),
-              ),
-      ),
-    );
-  }
+  ConsumerState<AdminRegistrationScreen> createState() =>
+      _AdminRegistrationScreenState();
 }
 
-class _RegistrationCard extends StatelessWidget {
-  final RegistrationModel r;
-  final WidgetRef ref;
-
-  const _RegistrationCard({required this.r, required this.ref});
+class _AdminRegistrationScreenState
+    extends ConsumerState<AdminRegistrationScreen> {
+  String? _selectedRegionId;
+  String? _selectedClubId;
 
   @override
   Widget build(BuildContext context) {
-    final visaColor = r.isVisaExpired
-        ? Colors.red
-        : r.isVisaExpiringSoon
-            ? Colors.orange
-            : Colors.green;
+    final allMembersAsync = ref.watch(allClubMembersStreamProvider);
+    final clubsAsync = ref.watch(clubsStreamProvider);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ExpansionTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Text(
-            r.fullName[0].toUpperCase(),
-            style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.bold),
-          ),
-        ),
-        title: Text(r.fullName,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(r.email,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-            Text(
-              'Visa hết hạn: ${DateFormat('dd/MM/yyyy').format(r.visaExpiry)}',
-              style: TextStyle(color: visaColor, fontSize: 12),
-            ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (r.isVisaExpired)
-              const _Badge('Hết hạn', Colors.red)
-            else if (r.isVisaExpiringSoon)
-              const _Badge('Sắp hết', Colors.orange),
-            const Icon(Icons.expand_more),
-          ],
-        ),
+    final allPending = allMembersAsync.valueOrNull
+            ?.where((m) => m.status == 'pending')
+            .toList() ??
+        [];
+
+    final regionFiltered = _selectedRegionId == null
+        ? allPending
+        : allPending.where((m) => m.regionId == _selectedRegionId).toList();
+
+    final filtered = _selectedClubId == null
+        ? regionFiltered
+        : regionFiltered.where((m) => m.clubId == _selectedClubId).toList();
+
+    final availableClubs = clubsAsync.valueOrNull
+            ?.where((c) =>
+                _selectedRegionId == null || c.regionId == _selectedRegionId)
+            .toList() ??
+        [];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Danh sách đăng ký')),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Row(
               children: [
-                const Divider(),
-                _InfoRow(Icons.person_outline, 'Họ tên', r.fullName),
-                _InfoRow(Icons.email_outlined, 'Email', r.email),
-                _InfoRow(Icons.phone_outlined, 'SĐT', r.phone),
-                _InfoRow(Icons.home_outlined, 'Địa chỉ', r.address),
-                _InfoRow(
-                  Icons.event_available_outlined,
-                  'Visa hết hạn',
-                  DateFormat('dd/MM/yyyy').format(r.visaExpiry),
-                  valueColor: visaColor,
+                Expanded(
+                  child: DropdownButtonFormField<String?>(
+                    value: _selectedRegionId,
+                    decoration: const InputDecoration(
+                      labelText: 'Khu vực',
+                      border: OutlineInputBorder(),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                          value: null, child: Text('Tất cả')),
+                      ...kChihoList.map((c) => DropdownMenuItem(
+                            value: c['id'],
+                            child: Text(c['name']!),
+                          )),
+                    ],
+                    onChanged: (val) => setState(() {
+                      _selectedRegionId = val;
+                      _selectedClubId = null;
+                    }),
+                  ),
                 ),
-                _InfoRow(Icons.flag_outlined, 'Mục đích',
-                    r.trainingPurpose.label),
-                _InfoRow(Icons.timer_outlined, 'Kinh nghiệm',
-                    r.trainingDuration.label),
-                _InfoRow(Icons.schedule_outlined, 'Ngày đăng ký',
-                    DateFormat('dd/MM/yyyy HH:mm').format(r.createdAt)),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(
-                        foregroundColor: Colors.red),
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Xóa'),
-                    onPressed: () => _confirmDelete(context),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String?>(
+                    value: _selectedClubId,
+                    decoration: const InputDecoration(
+                      labelText: 'Câu lạc bộ',
+                      border: OutlineInputBorder(),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                          value: null, child: Text('Tất cả')),
+                      ...availableClubs.map((c) => DropdownMenuItem(
+                            value: c.id,
+                            child: Text(c.name),
+                          )),
+                    ],
+                    onChanged: (val) => setState(() => _selectedClubId = val),
                   ),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+            child: Text(
+              '${filtered.length} đăng ký chờ duyệt',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+          ),
+          Expanded(
+            child: allMembersAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.error_outline,
+                          size: 48, color: Colors.red),
+                      const SizedBox(height: 12),
+                      Text('Lỗi tải dữ liệu:\n$e',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.red)),
+                    ],
+                  ),
+                ),
+              ),
+              data: (_) => filtered.isEmpty
+                  ? const Center(
+                      child: Text('Không có đăng ký nào đang chờ duyệt'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, i) =>
+                          _PendingMemberCard(member: filtered[i]),
+                    ),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Future<void> _confirmDelete(BuildContext context) async {
+class _PendingMemberCard extends ConsumerWidget {
+  final ClubMemberModel member;
+  const _PendingMemberCard({required this.member});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.primary;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: theme.colorScheme.primaryContainer,
+              child: Text(
+                member.memberName.isNotEmpty
+                    ? member.memberName[0].toUpperCase()
+                    : '?',
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(member.memberName,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(member.memberEmail,
+                      style: TextStyle(
+                          fontSize: 12, color: Colors.grey.shade600)),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      _Badge(label: member.clubName, color: color),
+                      _Badge(
+                          label: member.regionName,
+                          color: Colors.orange.shade700),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Đăng ký: ${DateFormat('dd/MM/yyyy').format(member.joinedAt)}',
+                    style:
+                        TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              children: [
+                FilledButton.icon(
+                  icon: const Icon(Icons.check_circle_outline, size: 16),
+                  label: const Text('Duyệt'),
+                  onPressed: () => _approve(context, ref),
+                ),
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4)),
+                  icon: const Icon(Icons.close, size: 16),
+                  label: const Text('Từ chối'),
+                  onPressed: () => _reject(context, ref),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _approve(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Xóa đăng ký?'),
-        content: Text('Xóa đăng ký của "${r.fullName}"?'),
+        title: const Text('Duyệt đăng ký?'),
+        content: Text(
+            'Duyệt "${member.memberName}" vào CLB ${member.clubName}?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Hủy')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Duyệt')),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref
+          .read(clubMemberRepositoryProvider)
+          .updateMemberStatus(member.id, 'active');
+    }
+  }
+
+  Future<void> _reject(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Từ chối đăng ký?'),
+        content: Text('Từ chối "${member.memberName}"?'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -133,64 +261,35 @@ class _RegistrationCard extends StatelessWidget {
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Xóa')),
+              child: const Text('Từ chối')),
         ],
       ),
     );
     if (confirmed == true) {
-      await ref
-          .read(registrationRepositoryProvider)
-          .deleteRegistration(r.id);
+      await ref.read(clubMemberRepositoryProvider).deleteMember(member.id);
     }
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color? valueColor;
-  const _InfoRow(this.icon, this.label, this.value, {this.valueColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 16, color: Colors.grey),
-          const SizedBox(width: 8),
-          Text('$label: ',
-              style: const TextStyle(
-                  fontWeight: FontWeight.w600, fontSize: 13)),
-          Expanded(
-              child: Text(value,
-                  style: TextStyle(fontSize: 13, color: valueColor))),
-        ],
-      ),
-    );
   }
 }
 
 class _Badge extends StatelessWidget {
   final String label;
   final Color color;
-  const _Badge(this.label, this.color);
+  const _Badge({required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.bold)),
+      child: Text(
+        label,
+        style: TextStyle(
+            color: color, fontSize: 11, fontWeight: FontWeight.bold),
+      ),
     );
   }
 }

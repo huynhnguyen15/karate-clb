@@ -1,21 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../firebase_options.dart';
+import '../auth/auth_repository.dart';
+import 'chiho_constants.dart';
 import 'club_model.dart';
 import 'club_provider.dart';
-
-const _kChihoList = [
-  {'id': 'hokkaido', 'name': 'Hokkaido'},
-  {'id': 'tohoku', 'name': 'Tohoku'},
-  {'id': 'kanto', 'name': 'Kanto'},
-  {'id': 'chubu', 'name': 'Chubu'},
-  {'id': 'kinki', 'name': 'Kinki'},
-  {'id': 'chugoku_shikoku', 'name': 'Chugoku-Shikoku'},
-  {'id': 'kyushu', 'name': 'Kyushu'},
-];
 
 class AdminClubScreen extends ConsumerStatefulWidget {
   const AdminClubScreen({super.key});
@@ -31,6 +24,12 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
   final _coachNameCtrl = TextEditingController();
   Map<String, String>? _selectedChiho;
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedChiho = kChihoList.firstWhere((c) => c['id'] == 'kanto');
+  }
 
   @override
   void dispose() {
@@ -50,7 +49,6 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
     }
     setState(() => _isLoading = true);
     try {
-      // Tạo tài khoản HLV qua secondary app để không sign-out admin hiện tại
       final secondaryApp = await Firebase.initializeApp(
         name: 'secondary_${DateTime.now().millisecondsSinceEpoch}',
         options: DefaultFirebaseOptions.currentPlatform,
@@ -73,7 +71,19 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
         coachUid: coachUid,
         createdAt: DateTime.now(),
       );
-      await ref.read(clubRepositoryProvider).addClub(club);
+      final clubId = await ref.read(clubRepositoryProvider).addClub(club);
+
+      // Save coach's user profile so they get role 'coach' on login
+      await AuthRepository().saveUserProfile(coachUid, {
+        'role': 'coach',
+        'clubId': clubId,
+        'clubName': _clubNameCtrl.text.trim(),
+        'regionId': _selectedChiho!['id']!,
+        'regionName': _selectedChiho!['name']!,
+        'coachName': _coachNameCtrl.text.trim(),
+        'coachEmail': _coachEmailCtrl.text.trim(),
+        'createdAt': Timestamp.fromDate(DateTime.now()),
+      });
 
       _formKey.currentState!.reset();
       _clubNameCtrl.clear();
@@ -101,6 +111,44 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showEditSheet(ClubModel club) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _ClubEditSheet(club: club),
+    );
+  }
+
+  Future<void> _confirmDeleteClub(ClubModel club) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Xóa câu lạc bộ?'),
+        content: Text('Xóa CLB "${club.name}"? Hành động này không thể hoàn tác.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Hủy')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Xóa')),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await ref.read(clubRepositoryProvider).deleteClub(club.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã xóa câu lạc bộ')),
+        );
+      }
     }
   }
 
@@ -135,7 +183,7 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.location_on),
                       ),
-                      items: _kChihoList
+                      items: kChihoList
                           .map((chiho) => DropdownMenuItem(
                                 value: chiho,
                                 child: Text(chiho['name']!),
@@ -250,11 +298,176 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
                               style: const TextStyle(
                                   fontWeight: FontWeight.bold)),
                           subtitle: Text(club.coachName),
-                          trailing: _RegionChip(club.regionName),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _RegionChip(club.regionName),
+                              const SizedBox(width: 4),
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => _showEditSheet(club),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.red),
+                                onPressed: () => _confirmDeleteClub(club),
+                              ),
+                            ],
+                          ),
                         );
                       },
                     ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClubEditSheet extends ConsumerStatefulWidget {
+  final ClubModel club;
+  const _ClubEditSheet({required this.club});
+
+  @override
+  ConsumerState<_ClubEditSheet> createState() => _ClubEditSheetState();
+}
+
+class _ClubEditSheetState extends ConsumerState<_ClubEditSheet> {
+  late TextEditingController _nameCtrl;
+  late TextEditingController _coachNameCtrl;
+  Map<String, String>? _selectedChiho;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.club.name);
+    _coachNameCtrl = TextEditingController(text: widget.club.coachName);
+    _selectedChiho = kChihoList.firstWhere(
+      (c) => c['id'] == widget.club.regionId,
+      orElse: () => kChihoList.first,
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _coachNameCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_nameCtrl.text.trim().isEmpty || _coachNameCtrl.text.trim().isEmpty) {
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final updated = widget.club.copyWith(
+        name: _nameCtrl.text.trim(),
+        regionId: _selectedChiho!['id'],
+        regionName: _selectedChiho!['name'],
+        coachName: _coachNameCtrl.text.trim(),
+      );
+      await ref.read(clubRepositoryProvider).updateClub(updated);
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cập nhật thành công')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Sửa câu lạc bộ',
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<Map<String, String>>(
+            initialValue: _selectedChiho,
+            decoration: const InputDecoration(
+              labelText: 'Khu vực *',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.location_on),
+            ),
+            items: kChihoList
+                .map((chiho) => DropdownMenuItem(
+                      value: chiho,
+                      child: Text(chiho['name']!),
+                    ))
+                .toList(),
+            onChanged: (val) => setState(() => _selectedChiho = val),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _nameCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Tên câu lạc bộ *',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.sports_martial_arts),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _coachNameCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Tên HLV *',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.person_outline),
+            ),
+          ),
+          const SizedBox(height: 12),
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Email HLV',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.lock_outline),
+            ),
+            child: Text(
+              widget.club.coachEmail,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _isLoading ? null : _submit,
+            child: _isLoading
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white))
+                : const Text('Cập nhật'),
           ),
         ],
       ),

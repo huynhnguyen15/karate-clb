@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/auth_provider.dart';
 import '../groups/group_provider.dart';
 import 'announcement_model.dart';
 import 'announcement_repository.dart';
@@ -13,15 +14,39 @@ final announcementsStreamProvider =
   return ref.watch(announcementRepositoryProvider).announcementsStream();
 });
 
-// Chỉ hiện thông báo liên quan đến group user đã chọn (hoặc 'all')
+// Role-aware announcement filter
 final filteredAnnouncementsProvider =
     Provider<List<AnnouncementModel>>((ref) {
   final all = ref.watch(announcementsStreamProvider).valueOrNull ?? [];
   final selectedIds = ref.watch(selectedGroupIdsProvider);
-  if (selectedIds.isEmpty) {
-    return all.where((a) => a.isForAll).toList();
+  final isMember = ref.watch(isMemberProvider);
+  final isCoach = ref.watch(isCoachProvider);
+  final userClubId = ref.watch(currentUserClubIdProvider);
+  final userGroupIds = ref.watch(currentUserGroupIdsProvider);
+
+  List<AnnouncementModel> visible;
+
+  if (isMember) {
+    visible = all.where((a) {
+      // Public announcement from member's club
+      final isClubPublic = a.isForAll &&
+          (a.clubId == null || a.clubId == userClubId);
+      // Announcement targeting a group the member belongs to
+      final isForMyGroup = a.groupIds.any((id) => userGroupIds.contains(id));
+      return isClubPublic || isForMyGroup;
+    }).toList();
+  } else if (isCoach) {
+    // Coach sees their club's announcements
+    visible = all
+        .where((a) => a.clubId == null || a.clubId == userClubId)
+        .toList();
+  } else {
+    visible = all;
   }
-  return all.where((a) {
+
+  // Apply manual group filter on top (empty = no filter, show all visible)
+  if (selectedIds.isEmpty) return visible;
+  return visible.where((a) {
     if (a.isForAll) return true;
     return a.groupIds.any((id) => selectedIds.contains(id));
   }).toList();

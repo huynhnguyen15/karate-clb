@@ -12,6 +12,8 @@ class SessionModel {
   final String clubName;
   final int clubColorValue;
   final List<String> groupIds; // ['all'] hoặc specific group IDs
+  final String? clubId;
+  final String? regionId;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -26,6 +28,8 @@ class SessionModel {
     required this.clubName,
     required this.clubColorValue,
     required this.groupIds,
+    this.clubId,
+    this.regionId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -51,6 +55,8 @@ class SessionModel {
       clubName: data['clubName'] as String? ?? '',
       clubColorValue: data['clubColorValue'] as int? ?? 0xFF1565C0,
       groupIds: List<String>.from(data['groupIds'] as List? ?? ['all']),
+      clubId: data['clubId'] as String?,
+      regionId: data['regionId'] as String?,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       updatedAt: (data['updatedAt'] as Timestamp).toDate(),
     );
@@ -66,6 +72,8 @@ class SessionModel {
         'clubName': clubName,
         'clubColorValue': clubColorValue,
         'groupIds': groupIds,
+        if (clubId != null) 'clubId': clubId,
+        if (regionId != null) 'regionId': regionId,
         'createdAt': Timestamp.fromDate(createdAt),
         'updatedAt': Timestamp.fromDate(updatedAt),
       };
@@ -80,6 +88,8 @@ class SessionModel {
     String? clubName,
     int? clubColorValue,
     List<String>? groupIds,
+    String? clubId,
+    String? regionId,
   }) {
     return SessionModel(
       id: id,
@@ -92,6 +102,8 @@ class SessionModel {
       clubName: clubName ?? this.clubName,
       clubColorValue: clubColorValue ?? this.clubColorValue,
       groupIds: groupIds ?? this.groupIds,
+      clubId: clubId ?? this.clubId,
+      regionId: regionId ?? this.regionId,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
     );

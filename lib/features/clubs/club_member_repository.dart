@@ -18,4 +18,20 @@ class ClubMemberRepository {
         .map((snap) =>
             snap.docs.map(ClubMemberModel.fromFirestore).toList());
   }
+
+  Stream<List<ClubMemberModel>> allMembersStream() {
+    return _collection
+        .orderBy('joinedAt', descending: true)
+        .snapshots()
+        .map((snap) =>
+            snap.docs.map(ClubMemberModel.fromFirestore).toList());
+  }
+
+  Future<void> updateMemberStatus(String id, String status) async {
+    await _collection.doc(id).update({'status': status});
+  }
+
+  Future<void> deleteMember(String id) async {
+    await _collection.doc(id).delete();
+  }
 }

@@ -5,6 +5,7 @@ class AnnouncementModel {
   final String title;
   final String body;
   final List<String> groupIds; // ['all'] hoặc specific group IDs
+  final String? clubId;
   final DateTime createdAt;
 
   const AnnouncementModel({
@@ -12,6 +13,7 @@ class AnnouncementModel {
     required this.title,
     required this.body,
     required this.groupIds,
+    this.clubId,
     required this.createdAt,
   });
 
@@ -24,6 +26,7 @@ class AnnouncementModel {
       title: data['title'] as String,
       body: data['body'] as String,
       groupIds: List<String>.from(data['groupIds'] as List? ?? ['all']),
+      clubId: data['clubId'] as String?,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
     );
   }
@@ -32,6 +35,7 @@ class AnnouncementModel {
         'title': title,
         'body': body,
         'groupIds': groupIds,
+        if (clubId != null) 'clubId': clubId,
         'createdAt': Timestamp.fromDate(createdAt),
       };
 }

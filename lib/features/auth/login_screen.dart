@@ -35,14 +35,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final repo = ref.read(authRepositoryProvider);
       await repo.signIn(_emailCtrl.text.trim(), _passwordCtrl.text);
-      final role = await repo.getUserRole();
-      if (mounted) {
-        if (role == 'member_user') {
-          context.go('/guest/schedules');
-        } else {
-          context.go('/');
-        }
-      }
+      if (mounted) context.go('/');
     } catch (e) {
       setState(() => _error = 'Email hoặc mật khẩu không đúng');
     } finally {

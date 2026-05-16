@@ -35,6 +35,24 @@ class ClubModel {
     );
   }
 
+  ClubModel copyWith({
+    String? name,
+    String? regionId,
+    String? regionName,
+    String? coachName,
+  }) {
+    return ClubModel(
+      id: id,
+      name: name ?? this.name,
+      regionId: regionId ?? this.regionId,
+      regionName: regionName ?? this.regionName,
+      coachEmail: coachEmail,
+      coachName: coachName ?? this.coachName,
+      coachUid: coachUid,
+      createdAt: createdAt,
+    );
+  }
+
   Map<String, dynamic> toFirestore() => {
         'name': name,
         'regionId': regionId,

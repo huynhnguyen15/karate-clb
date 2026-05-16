@@ -20,4 +20,8 @@ class RegistrationRepository {
   Future<void> deleteRegistration(String id) async {
     await _collection.doc(id).delete();
   }
+
+  Future<void> approveRegistration(String id) async {
+    await _collection.doc(id).update({'status': 'approved'});
+  }
 }
