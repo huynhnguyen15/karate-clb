@@ -56,8 +56,8 @@ post_install do |installer|
     'Debug-prod' => 'Flutter/Debug-prod.xcconfig',
     'Release-dev' => 'Flutter/Release-dev.xcconfig',
     'Release-prod' => 'Flutter/Release-prod.xcconfig',
-    'Profile-dev' => 'Flutter/Release-dev.xcconfig',
-    'Profile-prod' => 'Flutter/Release-prod.xcconfig',
+    'Profile-dev' => 'Flutter/Profile-dev.xcconfig',
+    'Profile-prod' => 'Flutter/Profile-prod.xcconfig',
   }.each do |config_name, xcconfig_path|
     file_ref = runner_project.files.find { |f| f.path == xcconfig_path }
     unless file_ref
