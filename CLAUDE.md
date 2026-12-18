@@ -85,24 +85,28 @@ isCoachProvider           // Provider<bool>
 isMemberProvider          // Provider<bool>
 isGuestProvider           // Provider<bool> — true khi chưa đăng nhập
 isAuthenticatedProvider   // Provider<bool>
-currentUserClubIdProvider // Provider<String?> — clubId từ profile HLV/thành viên
+currentUserClubIdProvider // Provider<String?> — clubId từ profile HLV/thành viên; null khi chưa vào CLB
 currentUserRegionIdProvider // Provider<String?> — regionId từ profile
+myClubMembershipProvider  // StreamProvider — club-members theo userId: none | pending | active
+effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ trên users/{uid}
 ```
 
 ### Màn hình theo vai trò
 
 **Guest:**
-- `/guest/schedules` — Xem lịch tập công khai (lọc theo vùng/CLB, tìm kiếm)
-- `/guest/register` — Đăng ký thành viên mới
+- `/` — Lịch tập công khai (`/guest/schedules` redirect về `/`)
 - `/login` — Đăng nhập (email/mật khẩu; Google Sign-In chỉ trên dev)
+- `/signup` — Đăng ký tài khoản (`/guest/register` redirect về `/signup`)
+- `/logged-out` — Màn sau khi đăng xuất; nút Đóng về `/`
 
 **Đã đăng nhập nhưng chưa có hồ sơ `users/{uid}`:**
-- `/onboarding` — Hoàn tất thông tin thành viên (sau Google Sign-In hoặc tài khoản chưa có doc)
+- `/onboarding` — Hoàn tất hồ sơ tài khoản (sau Google Sign-In hoặc tài khoản chưa có doc). Không chọn CLB.
 
 **Thành viên (`member_user`):**
-- `/` — Lịch tập (lịch công khai vùng + lịch nhóm của mình, không tạo/sửa)
-- `/announcements` — Thông báo (CLB của mình + nhóm của mình, chỉ đọc)
-- `/groups/pick` — Nhóm của tôi
+- `/` — Lịch tập. Đã vào CLB: lịch công khai vùng + lịch nhóm. Chưa vào CLB / chờ duyệt: lịch công khai như khách + banner
+- `/announcements` — Thông báo (CLB của mình + nhóm của mình, chỉ đọc). Chưa vào CLB: thông báo công khai
+- `/club/join` — Đăng ký vào CLB (tạo `club-members` status=`pending`)
+- `/groups/pick` — Nhóm của tôi (khi đã vào CLB)
 
 **Huấn luyện viên (`coach`):**
 - `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa)
@@ -122,7 +126,9 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
 - `/fund` — Quản lý quỹ và học phí
 
-### Form đăng ký thành viên (`/guest/register`)
+Menu trái mọi vai trò (khách, thành viên kể cả chưa vào CLB, HLV, admin) có mục **Thư Viện Nhỏ Việt Nhật**.
+
+### Form đăng ký tài khoản (`/signup`)
 
 **Validation rules:**
 
@@ -132,8 +138,6 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 | Email | Regex `^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$` — hỗ trợ multi-level domain (`vti.com.vn`, `co.jp`) |
 | Số điện thoại | Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
 | Địa chỉ | Bắt buộc, không được trống |
-| Khu vực | Bắt buộc, chọn từ `clubsStreamProvider` (unique regionId) — auto-select Kanto |
-| Câu lạc bộ | Bắt buộc, lọc theo khu vực đã chọn — auto-select Akabane |
 | Loại visa | `DropdownButtonFormField<String>` — 5 lựa chọn cố định: Du học sinh, Kĩ sư, Thực tập sinh, Gino, Vĩnh trú |
 | Thời hạn visa | Date picker, bắt buộc, validate riêng ngoài `Form.validate()` |
 | Mục đích tập luyện | `DropdownButtonFormField<GuestTrainingPurpose>` |
@@ -151,22 +155,29 @@ Bật khi `AppConfig.enableGoogleSignIn` (`ENABLE_GOOGLE_SIGN_IN=true` và `APP_
 2. Web: `FirebaseAuth.signInWithPopup(GoogleAuthProvider())`. Android/iOS: `google_sign_in` lấy idToken → `GoogleAuthProvider.credential` → `signInWithCredential`. User huỷ thì không hiện lỗi.
 3. Đăng xuất gọi thêm `GoogleSignIn.instance.signOut()` trên mobile.
 4. Nếu `users/{uid}` chưa tồn tại → `/onboarding`.
-5. Onboarding dùng lại field/validation của `/guest/register` (tên điền sẵn từ Google, email chỉ đọc, không mật khẩu). Submit ghi `users/{uid}` role=`member_user` và `club-members` status=`pending`.
+5. Onboarding dùng chung field/validation với `/signup` (tên điền sẵn từ Google, email chỉ đọc, không mật khẩu, không chọn CLB). Submit ghi `users/{uid}` role=`member_user`, không tạo `club-members`.
 6. Nếu email đã có trong `club-members` → thông báo "Email này đã có hồ sơ. Hãy đăng nhập bằng mật khẩu." rồi đăng xuất, không tạo trùng.
 
-### Luồng đăng ký thành viên mới (Guest → Admin)
+### Luồng tài khoản và vào CLB
 
-1. **Guest đăng ký** tại `/guest/register`:
-   - Chọn khu vực → chọn CLB (auto-select Kanto + Akabane mặc định)
-   - Điền thông tin cá nhân, visa, mật khẩu
-   - Submit: tạo Firebase Auth user → ghi `users/{uid}` (role=`member_user`) → ghi `club-members` (status=`pending`)
-   - **Lưu ý**: `createUserWithEmailAndPassword` tự đăng nhập user mới, thay thế session hiện tại
+1. **Đăng ký tài khoản** tại `/signup` (link từ `/login`):
+   - Điền thông tin cá nhân, visa, mật khẩu. Không chọn CLB.
+   - Submit: tạo Firebase Auth user → ghi `users/{uid}` (role=`member_user`, không clubId). Không tạo `club-members`.
+   - Vào app ở trạng thái **Chưa vào CLB**.
+   - **Lưu ý**: `createUserWithEmailAndPassword` tự đăng nhập user mới.
 
-2. **Admin duyệt** tại `/admin/registrations`:
+2. **Đăng ký vào CLB** tại `/club/join`:
+   - Chọn khu vực + CLB (auto-select Kanto + Akabane)
+   - Tạo `club-members` status=`pending` (tên/email lấy từ hồ sơ)
+   - Không gửi lại nếu đã có bản ghi pending/active
+
+3. **Admin/HLV duyệt** tại `/admin/registrations` hoặc `/coach/registrations`:
    - Filter: Khu vực (từ `kChihoList`) + Câu lạc bộ (từ `clubsStreamProvider`, lọc theo khu vực)
    - Data source: `allClubMembersStreamProvider` (collection `club-members`) — **không** phải collection `registrations`
-   - Approve: `updateMemberStatus(id, 'active')` | Reject: `deleteMember(id)`
+   - Approve: `club-members.status=active` và ghi `clubId/clubName/regionId/regionName` vào `users/{userId}` | Reject: `deleteMember(id)`
    - Mỗi card hiển thị: tên, email, badge CLB (primary color), badge khu vực (orange), ngày đăng ký
+
+Thành viên cũ đã có `clubId` + `club-members` active giữ nguyên.
 
 ### Scoping dữ liệu
 
