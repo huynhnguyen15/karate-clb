@@ -37,7 +37,7 @@ lib/
 │   ├── router/app_router.dart       # GoRouter — toàn bộ routing tập trung đây
 │   └── theme/app_theme.dart         # Material 3 theme
 ├── features/
-│   ├── auth/                        # Login, auth state, RBAC providers
+│   ├── auth/                        # Login, Google Sign-In, onboarding, RBAC providers
 │   ├── schedule/                    # Lịch tập (calendar, session CRUD)
 │   ├── registration/                # Đăng ký thành viên (admin)
 │   ├── groups/                      # Quản lý nhóm
@@ -72,13 +72,14 @@ lib/
 | Huấn luyện viên | `'coach'` | Quản lý CLB được giao |
 | Quản trị viên | `'admin'` | Toàn quyền |
 
-Mặc định: nếu user đã đăng nhập nhưng chưa có doc trong `users`, role = `'admin'`.
+Không còn mặc định admin: nếu user đã đăng nhập nhưng chưa có doc trong `users`, `userRoleProvider` trả `null` và router chuyển tới `/onboarding`.
 
 ### RBAC Providers (`lib/features/auth/auth_provider.dart`)
 
 ```dart
-userProfileProvider       // StreamProvider<Map<String,dynamic>?> — Firestore users/{uid}
-userRoleProvider          // Provider<String?> — 'admin' | 'coach' | 'member_user' | null
+userProfileProvider       // StreamProvider<Map<String,dynamic>?> — Firestore users/{uid}; null nếu chưa có hồ sơ
+hasProfileProvider        // Provider<bool> — true khi profile đã load và doc users/{uid} tồn tại
+userRoleProvider          // Provider<String?> — 'admin' | 'coach' | 'member_user' | null (guest hoặc chưa có hồ sơ)
 isAdminProvider           // Provider<bool>
 isCoachProvider           // Provider<bool>
 isMemberProvider          // Provider<bool>
@@ -93,7 +94,10 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 **Guest:**
 - `/guest/schedules` — Xem lịch tập công khai (lọc theo vùng/CLB, tìm kiếm)
 - `/guest/register` — Đăng ký thành viên mới
-- `/login` — Đăng nhập
+- `/login` — Đăng nhập (email/mật khẩu; Google Sign-In chỉ trên dev)
+
+**Đã đăng nhập nhưng chưa có hồ sơ `users/{uid}`:**
+- `/onboarding` — Hoàn tất thông tin thành viên (sau Google Sign-In hoặc tài khoản chưa có doc)
 
 **Thành viên (`member_user`):**
 - `/` — Lịch tập (lịch công khai vùng + lịch nhóm của mình, không tạo/sửa)
@@ -138,6 +142,17 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 | Xác nhận mật khẩu | Phải khớp với mật khẩu |
 
 **Tab navigation:** Tất cả `TextFormField` có `textInputAction: TextInputAction.next` + `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()`. Field cuối (`Xác nhận mật khẩu`) dùng `TextInputAction.done`.
+
+### Google Sign-In (chỉ môi trường dev)
+
+Bật khi `AppConfig.enableGoogleSignIn` (`ENABLE_GOOGLE_SIGN_IN=true` và `APP_ENV=dev` trong `config/dev.json`). Bản prod ẩn nút Google.
+
+1. Màn `/login`: nút **Đăng nhập bằng Google** (OutlinedButton) dưới form email/mật khẩu.
+2. Web: `FirebaseAuth.signInWithPopup(GoogleAuthProvider())`. Android/iOS: `google_sign_in` lấy idToken → `GoogleAuthProvider.credential` → `signInWithCredential`. User huỷ thì không hiện lỗi.
+3. Đăng xuất gọi thêm `GoogleSignIn.instance.signOut()` trên mobile.
+4. Nếu `users/{uid}` chưa tồn tại → `/onboarding`.
+5. Onboarding dùng lại field/validation của `/guest/register` (tên điền sẵn từ Google, email chỉ đọc, không mật khẩu). Submit ghi `users/{uid}` role=`member_user` và `club-members` status=`pending`.
+6. Nếu email đã có trong `club-members` → thông báo "Email này đã có hồ sơ. Hãy đăng nhập bằng mật khẩu." rồi đăng xuất, không tạo trùng.
 
 ### Luồng đăng ký thành viên mới (Guest → Admin)
 

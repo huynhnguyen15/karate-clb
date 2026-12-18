@@ -12,19 +12,25 @@ final authStateProvider = StreamProvider<User?>((ref) {
 });
 
 // Streams the full Firestore profile for the logged-in user.
-// Fallback {'role': 'admin'} for legacy accounts with no Firestore doc.
+// Null when the account has no `users/{uid}` document yet (needs onboarding).
 final userProfileProvider = StreamProvider<Map<String, dynamic>?>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return Stream.value(null);
   return ref.watch(authRepositoryProvider).userProfileStream();
 });
 
-// 'admin' | 'coach' | 'member_user' | null (guest)
+/// True when the profile stream has loaded and `users/{uid}` exists.
+final hasProfileProvider = Provider<bool>((ref) {
+  final profileAsync = ref.watch(userProfileProvider);
+  if (!profileAsync.hasValue) return false;
+  return profileAsync.valueOrNull != null;
+});
+
+// 'admin' | 'coach' | 'member_user' | null (guest or no profile yet)
 final userRoleProvider = Provider<String?>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return null;
-  return ref.watch(userProfileProvider).valueOrNull?['role'] as String? ??
-      'admin';
+  return ref.watch(userProfileProvider).valueOrNull?['role'] as String?;
 });
 
 final isAdminProvider = Provider<bool>((ref) {

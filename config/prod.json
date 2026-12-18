@@ -1,4 +1,5 @@
 {
   "APP_ENV": "prod",
-  "LIBRARY_URL": "https://thuviennhovietnhat.jp/"
+  "LIBRARY_URL": "https://thuviennhovietnhat.jp/",
+  "ENABLE_GOOGLE_SIGN_IN": false
 }

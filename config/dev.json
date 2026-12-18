@@ -1,4 +1,7 @@
 {
   "APP_ENV": "dev",
-  "LIBRARY_URL": "https://thuviennhovietnhat.jp/"
+  "LIBRARY_URL": "https://thuviennhovietnhat.jp/",
+  "ENABLE_GOOGLE_SIGN_IN": true,
+  "GOOGLE_IOS_CLIENT_ID": "886636466117-oqq3vch88sj6c8b0krjmno2jc846iim7.apps.googleusercontent.com",
+  "GOOGLE_SERVER_CLIENT_ID": "886636466117-v1mo4lcard66dsbm5cbn1kfhu10cfnm9.apps.googleusercontent.com"
 }

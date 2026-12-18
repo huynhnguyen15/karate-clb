@@ -27,15 +27,16 @@ void main() async {
   runApp(const ProviderScope(child: ClbApp()));
 }
 
-class ClbApp extends StatelessWidget {
+class ClbApp extends ConsumerWidget {
   const ClbApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       title: 'CLB Lịch Tập',
       theme: appTheme,
-      routerConfig: appRouter,
+      routerConfig: router,
       debugShowCheckedModeBanner: false,
     );
   }
