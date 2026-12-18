@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/auth_provider.dart';
 import '../../features/groups/group_provider.dart';
+import '../open_library.dart';
+import 'dojo_mark.dart';
 
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key});
@@ -11,6 +13,7 @@ class AppDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isGuest = ref.watch(isGuestProvider);
+    final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
     final isMember = ref.watch(isMemberProvider);
     final profile = ref.watch(userProfileProvider).valueOrNull;
@@ -24,37 +27,36 @@ class AppDrawer extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DrawerHeader(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    const Icon(Icons.sports_martial_arts,
-                        size: 40, color: Colors.white),
-                    const SizedBox(height: 8),
-                    Text('CLB Karate',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(color: Colors.white)),
-                    Text('Xem lịch và đăng ký thành viên',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: Colors.white70)),
-                  ],
-                ),
+              const _DojoDrawerHeader(
+                title: 'CLB Karate',
+                subtitle: 'Xem lịch và đăng ký thành viên',
               ),
               _DrawerItem(
                 icon: Icons.calendar_month,
                 label: 'Lịch tập luyện',
-                selected: currentRoute == '/guest/schedules',
+                selected: currentRoute == '/' ||
+                    currentRoute == '/guest/schedules',
                 onTap: () {
-                  context.go('/guest/schedules');
+                  context.go('/');
                   Navigator.of(context).pop();
+                },
+              ),
+              _DrawerItem(
+                icon: Icons.notifications,
+                label: 'Thông báo',
+                selected: currentRoute == '/announcements',
+                onTap: () {
+                  context.go('/announcements');
+                  Navigator.of(context).pop();
+                },
+              ),
+              _DrawerItem(
+                icon: Icons.menu_book_outlined,
+                label: 'Thư Viện Nhỏ Việt Nhật',
+                selected: false,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  openThuVienNho();
                 },
               ),
               _DrawerItem(
@@ -89,30 +91,11 @@ class AppDrawer extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DrawerHeader(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    const Icon(Icons.sports_martial_arts,
-                        size: 40, color: Colors.white),
-                    const SizedBox(height: 8),
-                    Text(clubName,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(color: Colors.white)),
-                    if (selectedIds.isNotEmpty)
-                      Text('${selectedIds.length} nhóm đã chọn',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: Colors.white70)),
-                  ],
-                ),
+              _DojoDrawerHeader(
+                title: clubName,
+                subtitle: selectedIds.isNotEmpty
+                    ? '${selectedIds.length} nhóm đã chọn'
+                    : null,
               ),
               _DrawerItem(
                 icon: Icons.calendar_month,
@@ -166,29 +149,9 @@ class AppDrawer extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DrawerHeader(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    const Icon(Icons.sports_martial_arts,
-                        size: 40, color: Colors.white),
-                    const SizedBox(height: 8),
-                    Text(clubName,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(color: Colors.white)),
-                    Text('Huấn luyện viên',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: Colors.white70)),
-                  ],
-                ),
+              _DojoDrawerHeader(
+                title: clubName,
+                subtitle: 'Huấn luyện viên',
               ),
               _DrawerItem(
                 icon: Icons.calendar_month,
@@ -261,36 +224,45 @@ class AppDrawer extends ConsumerWidget {
       );
     }
 
+    // Authenticated nhưng chưa có hồ sơ / role: không mở menu quản trị.
+    if (!isAdmin) {
+      return Drawer(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _DojoDrawerHeader(
+                title: 'CLB Karate',
+                subtitle: 'Hoàn tất hồ sơ để tiếp tục',
+              ),
+              const Spacer(),
+              const Divider(),
+              _DrawerItem(
+                icon: Icons.logout,
+                label: 'Đăng xuất',
+                selected: false,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  ref.read(authRepositoryProvider).signOut();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     // ── Admin sidebar ─────────────────────────────────────────────────────────
     return Drawer(
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DrawerHeader(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  const Icon(Icons.sports_martial_arts,
-                      size: 40, color: Colors.white),
-                  const SizedBox(height: 8),
-                  Text('CLB App',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(color: Colors.white)),
-                  if (selectedIds.isNotEmpty)
-                    Text('${selectedIds.length} nhóm đã chọn',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: Colors.white70)),
-                ],
-              ),
+            _DojoDrawerHeader(
+              title: 'CLB App',
+              subtitle: selectedIds.isNotEmpty
+                  ? '${selectedIds.length} nhóm đã chọn'
+                  : null,
             ),
             _DrawerItem(
               icon: Icons.calendar_month,
@@ -421,6 +393,60 @@ class _DrawerItem extends StatelessWidget {
           )),
       selected: selected,
       onTap: onTap,
+    );
+  }
+}
+
+class _DojoDrawerHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+
+  const _DojoDrawerHeader({required this.title, this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DrawerHeader(
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.zero,
+      decoration: BoxDecoration(color: theme.colorScheme.primary),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                const ExcludeSemantics(
+                  child: Icon(Icons.sports_martial_arts,
+                      size: 36, color: Colors.white),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(color: Colors.white),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: Colors.white70),
+                  ),
+              ],
+            ),
+          ),
+          const Positioned(
+            left: 16,
+            right: 16,
+            bottom: 10,
+            height: 12,
+            child: ObiStripe(),
+          ),
+        ],
+      ),
     );
   }
 }

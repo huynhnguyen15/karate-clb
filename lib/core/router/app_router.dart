@@ -145,6 +145,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return SessionFormScreen(session: session);
         },
       ),
+      GoRoute(
+        path: '/session/copy',
+        builder: (context, state) {
+          final session = state.extra as SessionModel;
+          return SessionFormScreen(session: session, copying: true);
+        },
+      ),
     ],
   );
 });

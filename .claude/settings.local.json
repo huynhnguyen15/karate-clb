@@ -21,7 +21,28 @@
       "Bash(flutter run *)",
       "Bash(flutter analyze *)",
       "Bash(pkill -f \"flutter run\")",
-      "Bash(pkill -f \"dart.*flutter\")"
+      "Bash(pkill -f \"dart.*flutter\")",
+      "Bash(bash .specify/extensions/git/scripts/bash/initialize-repo.sh)",
+      "Bash(flutter devices *)",
+      "Bash(grep -E \"\\\\.\\(dart|json\\)$\")",
+      "Bash(firebase deploy *)",
+      "Bash(lsof -ti:8080)",
+      "Bash(xargs kill -9)",
+      "Bash(node -e ' *)",
+      "Bash(npm install *)",
+      "Bash(firebase auth:export --format=json --project clb-app-334c2)",
+      "Bash(firebase auth:export /tmp/auth_users.json --format=json --project clb-app-334c2)",
+      "Read(//tmp/**)",
+      "Bash(python3 -c ' *)",
+      "Bash(firebase auth:delete PGaPkTSnNeYk4Qnz55uUKHq3DRh1 --project clb-app-334c2 --force)",
+      "Bash(firebase login:ci --no-localhost)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); tokens=d.get\\('tokens',{}\\); print\\('refresh_token:', tokens.get\\('refresh_token',''\\)[:30] if tokens.get\\('refresh_token'\\) else 'none'\\)\")",
+      "Bash(gh auth *)",
+      "Bash(gh repo *)",
+      "Bash(git remote *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)"
     ]
   }
 }

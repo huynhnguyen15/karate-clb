@@ -24,8 +24,14 @@ const _kPresetColors = [
 class SessionFormScreen extends ConsumerStatefulWidget {
   final SessionModel? session;
   final DateTime? initialDate;
+  final bool copying;
 
-  const SessionFormScreen({super.key, this.session, this.initialDate});
+  const SessionFormScreen({
+    super.key,
+    this.session,
+    this.initialDate,
+    this.copying = false,
+  });
 
   @override
   ConsumerState<SessionFormScreen> createState() => _SessionFormScreenState();
@@ -45,7 +51,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
   Set<String> _selectedGroupIds = {};
   bool _isLoading = false;
 
-  bool get _isEditing => widget.session != null;
+  bool get _isEditing => widget.session != null && !widget.copying;
 
   @override
   void initState() {
@@ -150,8 +156,12 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
           clubName: _clubNameCtrl.text.trim(),
           clubColorValue: _selectedColor.toARGB32(),
           groupIds: groupIds,
-          clubId: coachClubId,
-          regionId: coachRegionId,
+          clubId: widget.copying
+              ? widget.session?.clubId ?? coachClubId
+              : coachClubId,
+          regionId: widget.copying
+              ? widget.session?.regionId ?? coachRegionId
+              : coachRegionId,
           createdAt: now,
           updatedAt: now,
         );
@@ -187,7 +197,13 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Sửa buổi tập' : 'Thêm buổi tập'),
+        title: Text(
+          widget.copying
+              ? 'Sao chép buổi tập'
+              : _isEditing
+                  ? 'Sửa buổi tập'
+                  : 'Thêm buổi tập',
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -414,7 +430,13 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white),
                     )
-                  : Text(_isEditing ? 'Cập nhật' : 'Thêm buổi tập'),
+                  : Text(
+                      widget.copying
+                          ? 'Lưu bản sao'
+                          : _isEditing
+                              ? 'Cập nhật'
+                              : 'Thêm buổi tập',
+                    ),
             ),
           ],
         ),

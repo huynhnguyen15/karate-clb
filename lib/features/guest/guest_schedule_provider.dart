@@ -48,8 +48,12 @@ final filteredPublicSchedulesProvider = Provider<List<GuestScheduleModel>>((ref)
   final query = ref.watch(guestSearchQueryProvider).toLowerCase().trim();
 
   return all.where((s) {
-    if (region != null && s.regionName != region) return false;
-    if (club != null && s.clubName != club) return false;
+    if (region != null && s.regionName.toLowerCase() != region.toLowerCase()) {
+      return false;
+    }
+    if (club != null && s.clubName.toLowerCase() != club.toLowerCase()) {
+      return false;
+    }
     if (query.isNotEmpty &&
         !s.title.toLowerCase().contains(query) &&
         !s.clubName.toLowerCase().contains(query)) {

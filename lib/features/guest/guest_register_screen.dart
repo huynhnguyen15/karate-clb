@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../clubs/club_member_model.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
+import '../../shared/widgets/dojo_mark.dart';
 import 'guest_user_model.dart';
 import 'guest_user_repository.dart';
 
@@ -186,9 +187,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 children: [
-                  Icon(Icons.sports_martial_arts,
-                      size: 52, color: theme.colorScheme.primary),
-                  const SizedBox(height: 8),
+                  const DojoMark(patchSize: 56, beltWidth: 96),
+                  const SizedBox(height: 12),
                   Text('Tạo tài khoản',
                       style: theme.textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold)),

@@ -21,6 +21,7 @@ final filteredAnnouncementsProvider =
   final selectedIds = ref.watch(selectedGroupIdsProvider);
   final isMember = ref.watch(isMemberProvider);
   final isCoach = ref.watch(isCoachProvider);
+  final isGuest = ref.watch(isGuestProvider);
   final userClubId = ref.watch(currentUserClubIdProvider);
   final userGroupIds = ref.watch(currentUserGroupIdsProvider);
 
@@ -40,6 +41,9 @@ final filteredAnnouncementsProvider =
     visible = all
         .where((a) => a.clubId == null || a.clubId == userClubId)
         .toList();
+  } else if (isGuest) {
+    // Khách chỉ xem thông báo gửi cho tất cả.
+    visible = all.where((a) => a.isForAll).toList();
   } else {
     visible = all;
   }
