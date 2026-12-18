@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "clb-app-334c2",
+    "dev": "kafinit-dev",
+    "prod": "clb-app-334c2"
+  }
+}

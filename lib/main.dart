@@ -5,14 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/config/firebase_env.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/notifications/notification_service.dart';
-import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  assertFlavorMatchesEnv();
+  await Firebase.initializeApp(options: currentFirebaseOptions);
   await initializeDateFormatting('vi_VN', null);
   // Push setup must not block the first frame. A Personal Team iOS build
   // has no APNs token, and subscribeToTopic can throw or hang.

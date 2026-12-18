@@ -18,18 +18,21 @@ Giá trị cấu hình đọc lúc biên dịch qua `--dart-define-from-file`. C
 | `lib/core/config/app_config.dart` | Đọc biến trên, có giá trị mặc định nếu không truyền file |
 | `android/key.properties.example` | Mẫu khóa ký Android. Copy thành `android/key.properties` (không commit) |
 
+Flavor Android/iOS: `dev` dùng Firebase `kafinit-dev` và application id có hậu tố `.dev`; `prod` giữ id hiện tại và Firebase `clb-app-334c2`. Web không có flavor.
+
 Chạy local:
 
 ```bash
-flutter run --dart-define-from-file=config/dev.json
+flutter run --flavor dev --dart-define-from-file=config/dev.json
+flutter run --flavor prod --release --dart-define-from-file=config/prod.json
 ```
 
 Build phát hành:
 
 ```bash
+flutter build appbundle --flavor prod --dart-define-from-file=config/prod.json
+flutter build ipa --flavor prod --dart-define-from-file=config/prod.json
 flutter build web --release --dart-define-from-file=config/prod.json
-flutter build ios --release --dart-define-from-file=config/prod.json
-flutter build appbundle --release --dart-define-from-file=config/prod.json
 ```
 
 ### Khóa ký Android (Play Store)

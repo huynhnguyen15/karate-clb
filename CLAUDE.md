@@ -186,7 +186,7 @@ await AuthRepository().saveUserProfile(coachUid, {
 
 ## Firebase / Backend
 
-**Project ID:** `clb-app-334c2` | Config: `lib/firebase_options.dart` | Rules: `firestore.rules`
+**Prod Project ID:** `clb-app-334c2` | **Dev Project ID:** `kafinit-dev` | Config: `lib/core/config/firebase_env.dart` (`lib/firebase_options_dev.dart`, `lib/firebase_options_prod.dart`) | Rules: `firestore.rules` | `.firebaserc` aliases: `dev`, `prod` (default `prod`)
 
 | Collection | Đọc | Ghi |
 |---|---|---|
@@ -615,7 +615,11 @@ CircleAvatar(
 
 ```bash
 flutter pub get                      # Cài dependencies
-flutter run                          # Chạy app
+flutter run --flavor dev --dart-define-from-file=config/dev.json
+flutter run --flavor prod --release --dart-define-from-file=config/prod.json
+flutter build appbundle --flavor prod --dart-define-from-file=config/prod.json
+flutter build ipa --flavor prod --dart-define-from-file=config/prod.json
+flutter build web --release --dart-define-from-file=config/prod.json   # web không có flavor
 flutter analyze                      # Lint check
 cd functions && npm run serve        # Emulator Cloud Functions
 cd functions && npm run deploy       # Deploy Cloud Functions

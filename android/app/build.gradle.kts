@@ -41,6 +41,21 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resValue("string", "app_name", "KaFINIT")
+    }
+
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "KaFINIT-dev")
+        }
+        create("prod") {
+            dimension = "env"
+            resValue("string", "app_name", "KaFINIT")
+        }
     }
 
     signingConfigs {

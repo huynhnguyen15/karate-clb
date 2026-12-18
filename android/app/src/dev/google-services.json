@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "886636466117",
+    "project_id": "kafinit-dev",
+    "storage_bucket": "kafinit-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:886636466117:android:aa0d224bb1eb76f910c5ac",
+        "android_client_info": {
+          "package_name": "com.example.clb_app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBeOA0kKdweAu2VFZDtNqEELbUMktRCGf8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

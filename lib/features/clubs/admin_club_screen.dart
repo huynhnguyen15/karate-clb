@@ -6,7 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../firebase_options.dart';
+import '../../core/config/firebase_env.dart';
 import '../auth/auth_repository.dart';
 import 'chiho_constants.dart';
 import 'club_model.dart';
@@ -55,7 +55,7 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
       final coachEmail = _coachEmailCtrl.text.trim();
       secondaryApp = await Firebase.initializeApp(
         name: 'secondary_${DateTime.now().millisecondsSinceEpoch}',
-        options: DefaultFirebaseOptions.currentPlatform,
+        options: currentFirebaseOptions,
       );
       final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
       final cred = await secondaryAuth.createUserWithEmailAndPassword(
