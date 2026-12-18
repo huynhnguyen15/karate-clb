@@ -112,7 +112,7 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 - `/` — Calendar view lịch tập (tạo/sửa/xóa session)
 - `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
 - `/register` — Danh sách đăng ký thành viên
-- `/admin/clubs` — Tạo CLB và tài khoản HLV (password mặc định: `karate123`)
+- `/admin/clubs` — Tạo CLB và tài khoản HLV (mật khẩu ngẫu nhiên, gửi email để HLV tự đặt mật khẩu)
 - `/admin/groups` — Quản lý nhóm
 - `/admin/club-members` — Thành viên CLB (toàn hệ thống)
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)

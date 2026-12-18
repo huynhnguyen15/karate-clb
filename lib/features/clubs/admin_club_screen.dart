@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -48,25 +50,27 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
       return;
     }
     setState(() => _isLoading = true);
+    FirebaseApp? secondaryApp;
     try {
-      final secondaryApp = await Firebase.initializeApp(
+      final coachEmail = _coachEmailCtrl.text.trim();
+      secondaryApp = await Firebase.initializeApp(
         name: 'secondary_${DateTime.now().millisecondsSinceEpoch}',
         options: DefaultFirebaseOptions.currentPlatform,
       );
       final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
       final cred = await secondaryAuth.createUserWithEmailAndPassword(
-        email: _coachEmailCtrl.text.trim(),
-        password: 'karate123',
+        email: coachEmail,
+        password: _randomPassword(),
       );
       final coachUid = cred.user!.uid;
-      await secondaryApp.delete();
+      await secondaryAuth.sendPasswordResetEmail(email: coachEmail);
 
       final club = ClubModel(
         id: '',
         name: _clubNameCtrl.text.trim(),
         regionId: _selectedChiho!['id']!,
         regionName: _selectedChiho!['name']!,
-        coachEmail: _coachEmailCtrl.text.trim(),
+        coachEmail: coachEmail,
         coachName: _coachNameCtrl.text.trim(),
         coachUid: coachUid,
         createdAt: DateTime.now(),
@@ -81,7 +85,7 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
         'regionId': _selectedChiho!['id']!,
         'regionName': _selectedChiho!['name']!,
         'coachName': _coachNameCtrl.text.trim(),
-        'coachEmail': _coachEmailCtrl.text.trim(),
+        'coachEmail': coachEmail,
         'createdAt': Timestamp.fromDate(DateTime.now()),
       });
 
@@ -93,7 +97,9 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tạo câu lạc bộ thành công')),
+          const SnackBar(
+            content: Text('Đã gửi email đặt mật khẩu cho HLV'),
+          ),
         );
       }
     } on FirebaseAuthException catch (e) {
@@ -110,6 +116,16 @@ class _AdminClubScreenState extends ConsumerState<AdminClubScreen> {
             .showSnackBar(SnackBar(content: Text('Lỗi: $e')));
       }
     } finally {
+      final app = secondaryApp;
+      if (app != null) {
+        try {
+          await app.delete();
+        } catch (error, stackTrace) {
+          debugPrint(
+            'Secondary Firebase app delete failed: $error\n$stackTrace',
+          );
+        }
+      }
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -473,6 +489,16 @@ class _ClubEditSheetState extends ConsumerState<_ClubEditSheet> {
       ),
     );
   }
+}
+
+String _randomPassword({int length = 24}) {
+  const chars =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  final random = Random.secure();
+  return List.generate(
+    length,
+    (_) => chars[random.nextInt(chars.length)],
+  ).join();
 }
 
 class _RegionChip extends StatelessWidget {

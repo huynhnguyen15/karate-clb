@@ -47,3 +47,9 @@ app.*.map.json
 # Node / Cloud Functions
 functions/node_modules/
 functions/package-lock.json
+
+# Android release signing. Copy android/key.properties.example and keep the
+# real keystore off git.
+android/key.properties
+*.jks
+*.keystore
