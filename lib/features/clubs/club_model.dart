@@ -62,4 +62,11 @@ class ClubModel {
         'coachUid': coachUid,
         'createdAt': Timestamp.fromDate(createdAt),
       };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is ClubModel && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }

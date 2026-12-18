@@ -6,15 +6,17 @@ import '../../features/announcements/announcement_form_screen.dart';
 import '../../features/announcements/announcement_model.dart';
 import '../../features/announcements/announcement_screen.dart';
 import '../../features/auth/auth_provider.dart';
+import '../../features/auth/logged_out_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/onboarding_screen.dart';
+import '../../features/auth/signup_screen.dart';
 import '../../features/clubs/admin_club_member_screen.dart';
 import '../../features/clubs/admin_club_screen.dart';
+import '../../features/clubs/club_join_screen.dart';
 import '../../features/coach/coach_group_screen.dart';
 import '../../features/coach/coach_member_screen.dart';
 import '../../features/coach/coach_registration_screen.dart';
 import '../../features/groups/admin_group_screen.dart';
-import '../../features/guest/guest_register_screen.dart';
 import '../../features/registration/admin_registration_screen.dart';
 import '../../features/registration/register_screen.dart';
 import '../../features/groups/group_picker_screen.dart';
@@ -40,7 +42,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
 
       if (user == null) {
-        if (loc == '/onboarding') return '/login';
+        if (loc == '/onboarding' || loc == '/club/join') return '/login';
         return null;
       }
 
@@ -54,7 +56,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return '/onboarding';
       }
 
-      if (loc == '/onboarding' || loc == '/login') return '/';
+      if (loc == '/logged-out') return '/';
+      if (loc == '/onboarding' || loc == '/login' || loc == '/signup') {
+        return '/';
+      }
+      if (loc == '/club/join' &&
+          profileAsync.valueOrNull?['role'] != 'member_user') {
+        return '/';
+      }
       return null;
     },
     routes: [
@@ -67,8 +76,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const LoginScreen(),
       ),
       GoRoute(
+        path: '/signup',
+        builder: (context, state) => const SignupScreen(),
+      ),
+      GoRoute(
+        path: '/logged-out',
+        builder: (context, state) => const LoggedOutScreen(),
+      ),
+      GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/club/join',
+        builder: (context, state) => const ClubJoinScreen(),
       ),
       GoRoute(
         path: '/announcements',
@@ -95,7 +116,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/guest/register',
-        builder: (context, state) => const GuestRegisterScreen(),
+        redirect: (context, state) => '/signup',
       ),
       GoRoute(
         path: '/groups/pick',

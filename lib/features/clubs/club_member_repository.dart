@@ -30,6 +30,34 @@ class ClubMemberRepository {
     return null;
   }
 
+  Future<ClubMemberModel?> findByUserId(String userId) async {
+    if (userId.isEmpty) return null;
+    final snap =
+        await _collection.where('userId', isEqualTo: userId).limit(5).get();
+    if (snap.docs.isEmpty) return null;
+    return _preferMembership(
+        snap.docs.map(ClubMemberModel.fromFirestore).toList());
+  }
+
+  Stream<ClubMemberModel?> membershipStream(String userId) {
+    if (userId.isEmpty) return Stream.value(null);
+    return _collection.where('userId', isEqualTo: userId).snapshots().map((snap) {
+      if (snap.docs.isEmpty) return null;
+      return _preferMembership(
+          snap.docs.map(ClubMemberModel.fromFirestore).toList());
+    });
+  }
+
+  ClubMemberModel _preferMembership(List<ClubMemberModel> members) {
+    for (final m in members) {
+      if (m.status == 'active') return m;
+    }
+    for (final m in members) {
+      if (m.status == 'pending') return m;
+    }
+    return members.first;
+  }
+
   Stream<List<ClubMemberModel>> membersStream(String clubId) {
     return _collection
         .where('clubId', isEqualTo: clubId)
@@ -49,6 +77,18 @@ class ClubMemberRepository {
 
   Future<void> updateMemberStatus(String id, String status) async {
     await _collection.doc(id).update({'status': status});
+  }
+
+  /// Duyệt thành viên: active trên club-members và ghi CLB vào users/{userId}.
+  Future<void> approveMember(ClubMemberModel member) async {
+    await updateMemberStatus(member.id, 'active');
+    if (member.userId.isEmpty) return;
+    await FirebaseFirestore.instance.collection('users').doc(member.userId).set({
+      'clubId': member.clubId,
+      'clubName': member.clubName,
+      'regionId': member.regionId,
+      'regionName': member.regionName,
+    }, SetOptions(merge: true));
   }
 
   Future<void> deleteMember(String id) async {

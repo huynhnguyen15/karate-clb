@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_provider.dart';
+import '../clubs/club_provider.dart';
 import '../groups/group_provider.dart';
 import 'schedule_repository.dart';
 import 'session_model.dart';
@@ -29,12 +30,13 @@ final filteredSessionsProvider = Provider<List<SessionModel>>((ref) {
   final all = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
   final selectedIds = ref.watch(selectedGroupIdsProvider);
   final isMember = ref.watch(isMemberProvider);
+  final membership = ref.watch(effectiveClubMembershipProvider);
   final userRegionId = ref.watch(currentUserRegionIdProvider);
   final userGroupIds = ref.watch(currentUserGroupIdsProvider);
 
   List<SessionModel> visible;
 
-  if (isMember) {
+  if (isMember && membership.isActive) {
     visible = all.where((s) {
       // Public session of clubs in the same region
       final isPublicInRegion = s.groupIds.contains('all') &&

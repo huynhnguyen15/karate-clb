@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_provider.dart';
+import '../clubs/club_provider.dart';
 import '../groups/group_provider.dart';
 import 'announcement_model.dart';
 import 'announcement_repository.dart';
@@ -22,12 +23,13 @@ final filteredAnnouncementsProvider =
   final isMember = ref.watch(isMemberProvider);
   final isCoach = ref.watch(isCoachProvider);
   final isGuest = ref.watch(isGuestProvider);
+  final membership = ref.watch(effectiveClubMembershipProvider);
   final userClubId = ref.watch(currentUserClubIdProvider);
   final userGroupIds = ref.watch(currentUserGroupIdsProvider);
 
   List<AnnouncementModel> visible;
 
-  if (isMember) {
+  if (isMember && membership.isActive) {
     visible = all.where((a) {
       // Public announcement from member's club
       final isClubPublic = a.isForAll &&
@@ -41,8 +43,8 @@ final filteredAnnouncementsProvider =
     visible = all
         .where((a) => a.clubId == null || a.clubId == userClubId)
         .toList();
-  } else if (isGuest) {
-    // Khách chỉ xem thông báo gửi cho tất cả.
+  } else if (isGuest || isMember) {
+    // Khách và thành viên chưa vào CLB chỉ xem thông báo gửi cho tất cả.
     visible = all.where((a) => a.isForAll).toList();
   } else {
     visible = all;

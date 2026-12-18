@@ -221,6 +221,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       label: const Text('Đăng nhập bằng Google'),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Chưa có tài khoản? '),
+                      TextButton(
+                        onPressed:
+                            _isLoading ? null : () => context.push('/signup'),
+                        child: const Text('Đăng ký',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

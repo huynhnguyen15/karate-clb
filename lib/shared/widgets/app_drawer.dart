@@ -3,12 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/auth_provider.dart';
+import '../../features/clubs/club_provider.dart';
 import '../../features/groups/group_provider.dart';
 import '../open_library.dart';
 import 'dojo_mark.dart';
 
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key});
+
+  Future<void> _logout(BuildContext context, WidgetRef ref) async {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    await ref.read(authRepositoryProvider).signOut();
+    router.go('/logged-out');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,6 +26,7 @@ class AppDrawer extends ConsumerWidget {
     final isMember = ref.watch(isMemberProvider);
     final profile = ref.watch(userProfileProvider).valueOrNull;
     final selectedIds = ref.watch(selectedGroupIdsProvider);
+    final membership = ref.watch(effectiveClubMembershipProvider);
     final currentRoute = GoRouterState.of(context).uri.path;
 
     // ── Guest sidebar ─────────────────────────────────────────────────────────
@@ -50,24 +59,7 @@ class AppDrawer extends ConsumerWidget {
                   Navigator.of(context).pop();
                 },
               ),
-              _DrawerItem(
-                icon: Icons.menu_book_outlined,
-                label: 'Thư Viện Nhỏ Việt Nhật',
-                selected: false,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  openThuVienNho();
-                },
-              ),
-              _DrawerItem(
-                icon: Icons.how_to_reg,
-                label: 'Đăng kí thành viên',
-                selected: currentRoute == '/guest/register',
-                onTap: () {
-                  context.push('/guest/register');
-                  Navigator.of(context).pop();
-                },
-              ),
+              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
               _DrawerItem(
                 icon: Icons.login,
                 label: 'Đăng nhập',
@@ -85,17 +77,30 @@ class AppDrawer extends ConsumerWidget {
 
     // ── Member sidebar ────────────────────────────────────────────────────────
     if (isMember) {
-      final clubName = profile?['clubName'] as String? ?? 'Câu lạc bộ';
+      final inClub = membership.isActive;
+      final clubName = membership.clubName ??
+          profile?['clubName'] as String? ??
+          (profile?['fullName'] as String?) ??
+          'Tài khoản';
+      String? statusChip;
+      if (membership.isPending) {
+        statusChip = 'Chờ duyệt';
+      } else if (!inClub) {
+        statusChip = 'Chưa vào CLB';
+      }
       return Drawer(
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _DojoDrawerHeader(
-                title: clubName,
-                subtitle: selectedIds.isNotEmpty
+                title: inClub ? clubName : (profile?['fullName'] as String? ?? 'Tài khoản'),
+                subtitle: inClub && selectedIds.isNotEmpty
                     ? '${selectedIds.length} nhóm đã chọn'
-                    : null,
+                    : (membership.isPending
+                        ? 'Chờ duyệt: ${membership.clubName ?? 'CLB'}'
+                        : null),
+                statusChip: statusChip,
               ),
               _DrawerItem(
                 icon: Icons.calendar_month,
@@ -115,25 +120,34 @@ class AppDrawer extends ConsumerWidget {
                   Navigator.of(context).pop();
                 },
               ),
-              _DrawerItem(
-                icon: Icons.group,
-                label: 'Nhóm của tôi',
-                selected: currentRoute == '/groups/pick',
-                onTap: () {
-                  context.push('/groups/pick');
-                  Navigator.of(context).pop();
-                },
-              ),
+              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
+              if (!membership.hasRecord)
+                _DrawerItem(
+                  icon: Icons.how_to_reg,
+                  label: 'Đăng ký vào CLB',
+                  selected: currentRoute == '/club/join',
+                  onTap: () {
+                    context.push('/club/join');
+                    Navigator.of(context).pop();
+                  },
+                ),
+              if (inClub)
+                _DrawerItem(
+                  icon: Icons.group,
+                  label: 'Nhóm của tôi',
+                  selected: currentRoute == '/groups/pick',
+                  onTap: () {
+                    context.push('/groups/pick');
+                    Navigator.of(context).pop();
+                  },
+                ),
               const Spacer(),
               const Divider(),
               _DrawerItem(
                 icon: Icons.logout,
                 label: 'Đăng xuất',
                 selected: false,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  ref.read(authRepositoryProvider).signOut();
-                },
+                onTap: () => _logout(context, ref),
               ),
             ],
           ),
@@ -171,6 +185,7 @@ class AppDrawer extends ConsumerWidget {
                   Navigator.of(context).pop();
                 },
               ),
+              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
               _DrawerItem(
                 icon: Icons.group_work_outlined,
                 label: 'Quản lý nhóm',
@@ -213,10 +228,7 @@ class AppDrawer extends ConsumerWidget {
                 icon: Icons.logout,
                 label: 'Đăng xuất',
                 selected: false,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  ref.read(authRepositoryProvider).signOut();
-                },
+                onTap: () => _logout(context, ref),
               ),
             ],
           ),
@@ -235,16 +247,14 @@ class AppDrawer extends ConsumerWidget {
                 title: 'CLB Karate',
                 subtitle: 'Hoàn tất hồ sơ để tiếp tục',
               ),
+              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
               const Spacer(),
               const Divider(),
               _DrawerItem(
                 icon: Icons.logout,
                 label: 'Đăng xuất',
                 selected: false,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  ref.read(authRepositoryProvider).signOut();
-                },
+                onTap: () => _logout(context, ref),
               ),
             ],
           ),
@@ -282,6 +292,7 @@ class AppDrawer extends ConsumerWidget {
                 Navigator.of(context).pop();
               },
             ),
+            _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
             _DrawerItem(
               icon: Icons.how_to_reg,
               label: 'Đăng ký thành viên',
@@ -352,14 +363,29 @@ class AppDrawer extends ConsumerWidget {
               icon: Icons.logout,
               label: 'Đăng xuất',
               selected: false,
-              onTap: () {
-                Navigator.of(context).pop();
-                ref.read(authRepositoryProvider).signOut();
-              },
+              onTap: () => _logout(context, ref),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LibraryDrawerItem extends StatelessWidget {
+  final VoidCallback onOpened;
+  const _LibraryDrawerItem({required this.onOpened});
+
+  @override
+  Widget build(BuildContext context) {
+    return _DrawerItem(
+      icon: Icons.menu_book_outlined,
+      label: 'Thư Viện Nhỏ Việt Nhật',
+      selected: false,
+      onTap: () {
+        onOpened();
+        openThuVienNho();
+      },
     );
   }
 }
@@ -400,8 +426,13 @@ class _DrawerItem extends StatelessWidget {
 class _DojoDrawerHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final String? statusChip;
 
-  const _DojoDrawerHeader({required this.title, this.subtitle});
+  const _DojoDrawerHeader({
+    required this.title,
+    this.subtitle,
+    this.statusChip,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -435,6 +466,27 @@ class _DojoDrawerHeader extends StatelessWidget {
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: Colors.white70),
                   ),
+                if (statusChip != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.5)),
+                    ),
+                    child: Text(
+                      statusChip!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

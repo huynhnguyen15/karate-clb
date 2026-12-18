@@ -5,6 +5,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
 
 import '../auth/auth_provider.dart';
+import '../clubs/club_provider.dart';
 import 'schedule_provider.dart';
 import 'session_detail_sheet.dart';
 import 'holidays.dart';
@@ -37,6 +38,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Widget build(BuildContext context) {
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
+    final isMember = ref.watch(isMemberProvider);
+    final membership = ref.watch(effectiveClubMembershipProvider);
     final sessionsAsync = ref.watch(sessionsStreamProvider);
     final sessionsByDate = ref.watch(filteredSessionsByDateProvider);
     final selectedSessions = ref.watch(selectedDaySessionsProvider);
@@ -66,6 +69,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     .clamp(40.0, 64.0);
             return Column(
           children: [
+            if (isMember && !membership.isActive)
+              _ClubStatusBanner(membership: membership),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
               child: DecoratedBox(
@@ -207,6 +212,46 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               child: const Icon(Icons.add),
             )
           : null,
+    );
+  }
+}
+
+class _ClubStatusBanner extends StatelessWidget {
+  final MyClubMembership membership;
+  const _ClubStatusBanner({required this.membership});
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = membership.isPending;
+    final color = pending ? Colors.orange.shade800 : Colors.blue.shade800;
+    return Material(
+      color: pending ? Colors.orange.shade50 : Colors.blue.shade50,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              pending ? Icons.hourglass_top : Icons.info_outline,
+              color: color,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                pending
+                    ? 'Chờ duyệt: ${membership.clubName ?? 'câu lạc bộ'}'
+                    : 'Bạn chưa vào CLB — Đăng ký ngay',
+                style: TextStyle(color: color, fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (!pending)
+              TextButton(
+                onPressed: () => context.push('/club/join'),
+                child: const Text('Đăng ký ngay'),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

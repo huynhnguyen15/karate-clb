@@ -123,9 +123,7 @@ class _PendingMemberCard extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref
-          .read(clubMemberRepositoryProvider)
-          .updateMemberStatus(member.id, 'active');
+      await ref.read(clubMemberRepositoryProvider).approveMember(member);
     }
   }
 
