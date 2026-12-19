@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,9 +29,8 @@ class ProfileScreen extends ConsumerWidget {
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
     final membership = ref.watch(effectiveClubMembershipProvider);
-    final user = FirebaseAuth.instance.currentUser;
-    final hasPassword =
-        ref.read(authRepositoryProvider).hasPasswordProvider;
+    final user = ref.watch(authStateProvider).valueOrNull;
+    final hasPassword = ref.watch(hasPasswordLoginProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -63,7 +65,7 @@ class ProfileScreen extends ConsumerWidget {
                         value: _displayName(profile, user),
                         actionLabel: 'Đổi',
                         actionSemantics: 'Đổi họ và tên',
-                        onAction: () => _editName(context, ref, profile, user),
+                        onAction: () => _editName(context, ref, profile),
                       ),
                       if (!isAdmin)
                         _ClubField(
@@ -197,27 +199,29 @@ class ProfileScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     Map<String, dynamic> profile,
-    User? user,
   ) async {
     final initial = () {
       final fullName = (profile['fullName'] as String?)?.trim();
       if (fullName != null && fullName.isNotEmpty) return fullName;
-      return user?.displayName?.trim() ?? '';
+      return ref.read(authStateProvider).valueOrNull?.displayName?.trim() ?? '';
     }();
     await _showEditSheet(
       context: context,
       title: 'Đổi họ và tên',
-      builder: (sheetContext, formKey, saving, setSaving) {
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _NameEditor(
           formKey: formKey,
           initial: initial,
           saving: saving,
+          error: error,
+          onClearError: () => setError(null),
           onSave: (name) => _save(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
+            setError: setError,
             action: () {
-              final uid = FirebaseAuth.instance.currentUser?.uid;
+              final uid = ref.read(currentUidProvider);
               if (uid == null) {
                 throw StateError('Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
               }
@@ -237,19 +241,19 @@ class ProfileScreen extends ConsumerWidget {
     await _showEditSheet(
       context: context,
       title: 'Đổi số điện thoại',
-      builder: (sheetContext, formKey, saving, setSaving) {
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _PhoneEditor(
           formKey: formKey,
           initial: (profile['phoneNumber'] as String?) ?? '',
           saving: saving,
+          error: error,
+          onClearError: () => setError(null),
           onSave: (phone) => _save(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
-            action: () => ref.read(profileRepositoryProvider).updateFields(
-              FirebaseAuth.instance.currentUser!.uid,
-              {'phoneNumber': phone},
-            ),
+            setError: setError,
+            action: () => _updateFields(ref, {'phoneNumber': phone}),
           ),
         );
       },
@@ -264,19 +268,19 @@ class ProfileScreen extends ConsumerWidget {
     await _showEditSheet(
       context: context,
       title: 'Đổi địa chỉ',
-      builder: (sheetContext, formKey, saving, setSaving) {
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _AddressEditor(
           formKey: formKey,
           initial: (profile['address'] as String?) ?? '',
           saving: saving,
+          error: error,
+          onClearError: () => setError(null),
           onSave: (address) => _save(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
-            action: () => ref.read(profileRepositoryProvider).updateFields(
-              FirebaseAuth.instance.currentUser!.uid,
-              {'address': address},
-            ),
+            setError: setError,
+            action: () => _updateFields(ref, {'address': address}),
           ),
         );
       },
@@ -291,23 +295,23 @@ class ProfileScreen extends ConsumerWidget {
     await _showEditSheet(
       context: context,
       title: 'Đổi thông tin visa',
-      builder: (sheetContext, formKey, saving, setSaving) {
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _VisaEditor(
           formKey: formKey,
           initialVisa: profile['visa'] as String?,
           initialDate: _visaDate(profile['visaExpiredDate']),
           saving: saving,
+          error: error,
+          onClearError: () => setError(null),
           onSave: (visa, date) => _save(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
-            action: () => ref.read(profileRepositoryProvider).updateFields(
-              FirebaseAuth.instance.currentUser!.uid,
-              {
-                'visa': visa,
-                'visaExpiredDate': Timestamp.fromDate(date),
-              },
-            ),
+            setError: setError,
+            action: () => _updateFields(ref, {
+              'visa': visa,
+              'visaExpiredDate': Timestamp.fromDate(date),
+            }),
           ),
         );
       },
@@ -324,7 +328,7 @@ class ProfileScreen extends ConsumerWidget {
     await _showEditSheet(
       context: context,
       title: 'Đổi mục đích tập luyện',
-      builder: (sheetContext, formKey, saving, setSaving) {
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _TrainingEditor(
           formKey: formKey,
           initialPurpose: purposeRaw == null || purposeRaw.isEmpty
@@ -334,17 +338,17 @@ class ProfileScreen extends ConsumerWidget {
               ? GuestTrainingExperience.lessThan6m
               : GuestTrainingExperience.fromString(experienceRaw),
           saving: saving,
+          error: error,
+          onClearError: () => setError(null),
           onSave: (purpose, experience) => _save(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
-            action: () => ref.read(profileRepositoryProvider).updateFields(
-              FirebaseAuth.instance.currentUser!.uid,
-              {
-                'trainingPurpose': purpose.name,
-                'trainingExperience': experience.name,
-              },
-            ),
+            setError: setError,
+            action: () => _updateFields(ref, {
+              'trainingPurpose': purpose.name,
+              'trainingExperience': experience.name,
+            }),
           ),
         );
       },
@@ -355,14 +359,17 @@ class ProfileScreen extends ConsumerWidget {
     await _showEditSheet(
       context: context,
       title: 'Đổi mật khẩu',
-      builder: (sheetContext, formKey, saving, setSaving) {
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _PasswordEditor(
           formKey: formKey,
           saving: saving,
+          error: error,
+          onClearError: () => setError(null),
           onSave: (current, next) => _save(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
+            setError: setError,
             errorMapper: _passwordError,
             action: () => ref.read(authRepositoryProvider).changePassword(
                   currentPassword: current,
@@ -401,13 +408,23 @@ class ProfileScreen extends ConsumerWidget {
     return 'Không đổi được mật khẩu. Vui lòng thử lại.';
   }
 
+  Future<void> _updateFields(WidgetRef ref, Map<String, dynamic> fields) {
+    final uid = ref.read(currentUidProvider);
+    if (uid == null) {
+      throw StateError('Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+    }
+    return ref.read(profileRepositoryProvider).updateFields(uid, fields);
+  }
+
   Future<void> _save({
     required BuildContext context,
     required BuildContext sheetContext,
     required void Function(bool) setSaving,
+    required void Function(String?) setError,
     required Future<void> Function() action,
     String Function(Object error)? errorMapper,
   }) async {
+    setError(null);
     setSaving(true);
     try {
       await action();
@@ -419,13 +436,10 @@ class ProfileScreen extends ConsumerWidget {
       }
     } catch (e) {
       setSaving(false);
-      if (context.mounted) {
-        final message =
-            errorMapper?.call(e) ?? 'Không lưu được. Vui lòng thử lại.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
-      }
+      final message = e is TimeoutException
+          ? 'Mạng chậm hoặc mất kết nối. Thay đổi có thể được lưu khi có mạng lại.'
+          : (errorMapper?.call(e) ?? 'Không lưu được. Vui lòng thử lại.');
+      setError(message);
     }
   }
 
@@ -437,22 +451,60 @@ class ProfileScreen extends ConsumerWidget {
       GlobalKey<FormState> formKey,
       bool saving,
       void Function(bool) setSaving,
+      String? error,
+      void Function(String?) setError,
     ) builder,
   }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) {
-        return _EditSheetScaffold(
-          title: title,
-          builder: builder,
-        );
-      },
-    );
+    final locked = ValueNotifier(false);
+    final navigator = Navigator.of(context);
+    final localizations = MaterialLocalizations.of(context);
+    return navigator
+        .push<void>(
+          _ProfileEditSheetRoute(
+            builder: (sheetContext) {
+              return _EditSheetScaffold(
+                title: title,
+                locked: locked,
+                builder: builder,
+              );
+            },
+            locked: locked,
+            capturedThemes: InheritedTheme.capture(
+              from: context,
+              to: navigator.context,
+            ),
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            ),
+            barrierLabel: localizations.scrimLabel,
+            barrierOnTapHint: localizations.scrimOnTapHint(
+              localizations.bottomSheetLabel,
+            ),
+            modalBarrierColor:
+                Theme.of(context).bottomSheetTheme.modalBarrierColor,
+          ),
+        )
+        .whenComplete(locked.dispose);
   }
+}
+
+class _ProfileEditSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _ProfileEditSheetRoute({
+    required super.builder,
+    required this.locked,
+    super.capturedThemes,
+    super.isScrollControlled,
+    super.shape,
+    super.barrierLabel,
+    super.barrierOnTapHint,
+    super.modalBarrierColor,
+  });
+
+  final ValueNotifier<bool> locked;
+
+  @override
+  bool get barrierDismissible => !locked.value;
 }
 
 class _ClubField extends StatelessWidget {
@@ -563,6 +615,8 @@ class _ProfileField extends StatelessWidget {
                   : Semantics(
                       button: true,
                       label: actionSemantics ?? actionLabel,
+                      excludeSemantics: true,
+                      onTap: onAction,
                       child: OutlinedButton(
                         onPressed: onAction,
                         style: OutlinedButton.styleFrom(
@@ -622,14 +676,21 @@ class _ValueBlock extends StatelessWidget {
 
 class _EditSheetScaffold extends StatefulWidget {
   final String title;
+  final ValueNotifier<bool> locked;
   final Widget Function(
     BuildContext sheetContext,
     GlobalKey<FormState> formKey,
     bool saving,
     void Function(bool) setSaving,
+    String? error,
+    void Function(String?) setError,
   ) builder;
 
-  const _EditSheetScaffold({required this.title, required this.builder});
+  const _EditSheetScaffold({
+    required this.title,
+    required this.locked,
+    required this.builder,
+  });
 
   @override
   State<_EditSheetScaffold> createState() => _EditSheetScaffoldState();
@@ -638,10 +699,23 @@ class _EditSheetScaffold extends StatefulWidget {
 class _EditSheetScaffoldState extends State<_EditSheetScaffold> {
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
+  String? _error;
+
+  void _setSaving(bool value) {
+    if (!mounted) return;
+    setState(() => _saving = value);
+    widget.locked.value = value;
+    ModalRoute.of(context)?.changedInternalState();
+  }
+
+  void _setError(String? value) {
+    if (!mounted) return;
+    setState(() => _error = value);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final sheet = Padding(
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
@@ -676,12 +750,63 @@ class _EditSheetScaffoldState extends State<_EditSheetScaffold> {
               context,
               _formKey,
               _saving,
-              (v) {
-                if (mounted) setState(() => _saving = v);
-              },
+              _setSaving,
+              _error,
+              _setError,
             ),
           ],
         ),
+      ),
+    );
+
+    return PopScope(
+      canPop: !_saving,
+      child: _saving ? _BlockSheetDrag(child: sheet) : sheet,
+    );
+  }
+}
+
+class _BlockSheetDrag extends StatelessWidget {
+  final Widget child;
+  const _BlockSheetDrag({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: <Type, GestureRecognizerFactory>{
+        VerticalDragGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
+          VerticalDragGestureRecognizer.new,
+          (instance) {
+            instance
+              ..onStart = (_) {}
+              ..onUpdate = (_) {}
+              ..onEnd = (_) {};
+          },
+        ),
+      },
+      child: child,
+    );
+  }
+}
+
+class _SheetSaveError extends StatelessWidget {
+  final String? message;
+  const _SheetSaveError({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    if (message == null || message!.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        message!,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.error,
+            ),
       ),
     );
   }
@@ -725,12 +850,16 @@ class _NameEditor extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final String initial;
   final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
   final ValueChanged<String> onSave;
 
   const _NameEditor({
     required this.formKey,
     required this.initial,
     required this.saving,
+    required this.error,
+    required this.onClearError,
     required this.onSave,
   });
 
@@ -772,9 +901,11 @@ class _NameEditorState extends State<_NameEditor> {
             validator: validateAccountFullName,
           ),
           const SizedBox(height: 16),
+          _SheetSaveError(message: widget.error),
           _SheetActions(
             saving: widget.saving,
             onSave: () {
+              widget.onClearError();
               if (!widget.formKey.currentState!.validate()) return;
               widget.onSave(_ctrl.text.trim());
             },
@@ -789,12 +920,16 @@ class _PhoneEditor extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final String initial;
   final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
   final ValueChanged<String> onSave;
 
   const _PhoneEditor({
     required this.formKey,
     required this.initial,
     required this.saving,
+    required this.error,
+    required this.onClearError,
     required this.onSave,
   });
 
@@ -842,9 +977,11 @@ class _PhoneEditorState extends State<_PhoneEditor> {
             validator: validateAccountPhone,
           ),
           const SizedBox(height: 16),
+          _SheetSaveError(message: widget.error),
           _SheetActions(
             saving: widget.saving,
             onSave: () {
+              widget.onClearError();
               if (!widget.formKey.currentState!.validate()) return;
               widget.onSave(_ctrl.text.trim());
             },
@@ -859,12 +996,16 @@ class _AddressEditor extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final String initial;
   final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
   final ValueChanged<String> onSave;
 
   const _AddressEditor({
     required this.formKey,
     required this.initial,
     required this.saving,
+    required this.error,
+    required this.onClearError,
     required this.onSave,
   });
 
@@ -906,9 +1047,11 @@ class _AddressEditorState extends State<_AddressEditor> {
             validator: validateAccountAddress,
           ),
           const SizedBox(height: 16),
+          _SheetSaveError(message: widget.error),
           _SheetActions(
             saving: widget.saving,
             onSave: () {
+              widget.onClearError();
               if (!widget.formKey.currentState!.validate()) return;
               widget.onSave(_ctrl.text.trim());
             },
@@ -924,6 +1067,8 @@ class _VisaEditor extends StatefulWidget {
   final String? initialVisa;
   final DateTime? initialDate;
   final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
   final void Function(String visa, DateTime date) onSave;
 
   const _VisaEditor({
@@ -931,6 +1076,8 @@ class _VisaEditor extends StatefulWidget {
     required this.initialVisa,
     required this.initialDate,
     required this.saving,
+    required this.error,
+    required this.onClearError,
     required this.onSave,
   });
 
@@ -1012,9 +1159,11 @@ class _VisaEditorState extends State<_VisaEditor> {
             ),
           ),
           const SizedBox(height: 16),
+          _SheetSaveError(message: widget.error),
           _SheetActions(
             saving: widget.saving,
             onSave: () {
+              widget.onClearError();
               final valid = widget.formKey.currentState!.validate();
               if (_date == null) {
                 setState(() => _dateError = 'Vui lòng chọn thời hạn visa');
@@ -1034,6 +1183,8 @@ class _TrainingEditor extends StatefulWidget {
   final GuestTrainingPurpose initialPurpose;
   final GuestTrainingExperience initialExperience;
   final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
   final void Function(
     GuestTrainingPurpose purpose,
     GuestTrainingExperience experience,
@@ -1044,6 +1195,8 @@ class _TrainingEditor extends StatefulWidget {
     required this.initialPurpose,
     required this.initialExperience,
     required this.saving,
+    required this.error,
+    required this.onClearError,
     required this.onSave,
   });
 
@@ -1099,9 +1252,13 @@ class _TrainingEditorState extends State<_TrainingEditor> {
                   },
           ),
           const SizedBox(height: 16),
+          _SheetSaveError(message: widget.error),
           _SheetActions(
             saving: widget.saving,
-            onSave: () => widget.onSave(_purpose, _experience),
+            onSave: () {
+              widget.onClearError();
+              widget.onSave(_purpose, _experience);
+            },
           ),
         ],
       ),
@@ -1112,11 +1269,15 @@ class _TrainingEditorState extends State<_TrainingEditor> {
 class _PasswordEditor extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
   final void Function(String current, String next) onSave;
 
   const _PasswordEditor({
     required this.formKey,
     required this.saving,
+    required this.error,
+    required this.onClearError,
     required this.onSave,
   });
 
@@ -1208,9 +1369,11 @@ class _PasswordEditorState extends State<_PasswordEditor> {
                 validateAccountPasswordConfirm(v, _nextCtrl.text),
           ),
           const SizedBox(height: 16),
+          _SheetSaveError(message: widget.error),
           _SheetActions(
             saving: widget.saving,
             onSave: () {
+              widget.onClearError();
               if (!widget.formKey.currentState!.validate()) return;
               widget.onSave(_currentCtrl.text, _nextCtrl.text);
             },

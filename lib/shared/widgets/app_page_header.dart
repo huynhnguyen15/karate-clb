@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
+
 /// Header dùng chung cho menu trái và màn Thông tin cá nhân.
 class AppPageHeader extends StatelessWidget {
   final String title;
@@ -93,20 +95,21 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: colorScheme.tertiaryContainer,
+        color: kApprovedStatusChipBackground,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: kApprovedStatusChipForeground.withValues(alpha: 0.5),
+        ),
       ),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: colorScheme.onTertiaryContainer,
+        style: const TextStyle(
+          color: kApprovedStatusChipForeground,
           fontSize: 11,
           fontWeight: FontWeight.bold,
         ),

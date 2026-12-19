@@ -187,7 +187,18 @@ class AppDrawer extends ConsumerWidget {
     required String currentRoute,
   }) {
     if (!isGuest && !profileLoaded) {
-      return const [];
+      return [
+        _MenuSection(
+          title: 'Tài khoản',
+          items: [
+            _MenuItemData(
+              label: 'Đăng xuất',
+              isLogout: true,
+              onTap: () => _logout(context, ref),
+            ),
+          ],
+        ),
+      ];
     }
 
     if (!isGuest && !hasProfile) {
@@ -396,12 +407,19 @@ class _MenuItemData {
 class _LibraryTile extends StatelessWidget {
   const _LibraryTile();
 
+  void _open(BuildContext context) {
+    Navigator.of(context).pop();
+    openThuVienNho();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       label: 'Thư Viện Nhỏ Việt Nhật',
+      excludeSemantics: true,
+      onTap: () => _open(context),
       child: Material(
         color: colorScheme.surface,
         shape: RoundedRectangleBorder(
@@ -410,10 +428,7 @@ class _LibraryTile extends StatelessWidget {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(6),
-          onTap: () {
-            Navigator.of(context).pop();
-            openThuVienNho();
-          },
+          onTap: () => _open(context),
           child: SizedBox(
             width: 92,
             child: Padding(

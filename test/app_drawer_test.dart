@@ -1,7 +1,6 @@
 import 'package:clb_app/core/theme/app_theme.dart';
 import 'package:clb_app/features/auth/auth_provider.dart';
 import 'package:clb_app/features/clubs/club_provider.dart';
-import 'package:clb_app/features/groups/group_provider.dart';
 import 'package:clb_app/shared/widgets/app_drawer.dart';
 import 'package:clb_app/shared/widgets/app_version_label.dart';
 import 'package:flutter/material.dart';
@@ -128,6 +127,19 @@ void main() {
     expect(find.text('Lịch tập luyện'), findsOneWidget);
   }
 
+  Future<void> expectMenuItem(WidgetTester tester, String text) async {
+    await tester.scrollUntilVisible(
+      find.text(text),
+      80,
+      scrollable: find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text(text), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }
+
   testWidgets('menu khách 320x568 không overflow', (tester) async {
     await pumpDrawer(
       tester,
@@ -143,7 +155,7 @@ void main() {
 
     expectNoOverflow(tester);
     expect(find.text('KaFINIT'), findsOneWidget);
-    expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
+    await expectMenuItem(tester, 'Đăng nhập / Đăng ký');
     expect(find.text('Đăng xuất'), findsNothing);
     expect(find.text('Thông tin cá nhân'), findsNothing);
     expect(find.text('0.0.1'), findsOneWidget);
@@ -171,9 +183,9 @@ void main() {
     expectNoOverflow(tester);
     expect(find.text('KaFINIT'), findsOneWidget);
     expect(find.text('Chưa vào CLB'), findsOneWidget);
-    expect(find.text('Đăng ký vào CLB'), findsOneWidget);
-    expect(find.text('Thông tin cá nhân'), findsOneWidget);
-    expect(find.text('Đăng xuất'), findsOneWidget);
+    await expectMenuItem(tester, 'Đăng ký vào CLB');
+    await expectMenuItem(tester, 'Thông tin cá nhân');
+    await expectMenuItem(tester, 'Đăng xuất');
     expect(find.text('Nguyễn Văn A'), findsNothing);
   });
 
@@ -205,9 +217,10 @@ void main() {
 
     expectNoOverflow(tester);
     expect(find.text('CLB Karate Tokyo'), findsOneWidget);
-    expect(find.text('Nhóm của tôi'), findsOneWidget);
+    await expectMenuItem(tester, 'Nhóm của tôi');
     expect(find.text('Đăng ký vào CLB'), findsNothing);
-    expect(find.text('Thông tin cá nhân'), findsOneWidget);
+    await expectMenuItem(tester, 'Thông tin cá nhân');
+    await expectMenuItem(tester, 'Đăng xuất');
   });
 
   testWidgets('menu admin 320x568 không overflow', (tester) async {
@@ -231,12 +244,11 @@ void main() {
     expectNoOverflow(tester);
     expect(find.text('KaFINIT'), findsOneWidget);
     expect(find.text('Quản trị viên'), findsOneWidget);
-    expect(find.text('Quản lý CLB'), findsOneWidget);
-    expect(find.text('Danh sách đăng ký'), findsOneWidget);
-    expect(find.text('Thông tin cá nhân'), findsOneWidget);
+    await expectMenuItem(tester, 'Quản lý CLB');
+    await expectMenuItem(tester, 'Danh sách đăng ký');
+    await expectMenuItem(tester, 'Thông tin cá nhân');
     expect(find.text('Admin User'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Đăng xuất'), 80);
-    expect(find.text('Đăng xuất'), findsOneWidget);
+    await expectMenuItem(tester, 'Đăng xuất');
   });
 
   test('displayVersion bỏ hậu tố -dev', () {

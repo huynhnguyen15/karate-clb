@@ -37,7 +37,7 @@ lib/
 │   ├── router/app_router.dart       # GoRouter — toàn bộ routing tập trung đây
 │   └── theme/app_theme.dart         # Material 3 theme
 ├── features/
-│   ├── auth/                        # Login, Google Sign-In, onboarding, RBAC providers
+│   ├── auth/                        # Login, Google Sign-In, onboarding, profile, RBAC providers
 │   ├── schedule/                    # Lịch tập (calendar, session CRUD)
 │   ├── registration/                # Đăng ký thành viên (admin)
 │   ├── groups/                      # Quản lý nhóm
@@ -107,6 +107,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/announcements` — Thông báo (CLB của mình + nhóm của mình, chỉ đọc). Chưa vào CLB: thông báo công khai
 - `/club/join` — Đăng ký vào CLB (tạo `club-members` status=`pending`)
 - `/groups/pick` — Nhóm của tôi (khi đã vào CLB)
+- `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
 **Huấn luyện viên (`coach`):**
 - `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa)
@@ -115,6 +116,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/coach/members` — Thành viên CLB
 - `/coach/registrations` — Duyệt đăng ký thành viên (pending `club-members`)
 - `/groups/pick` — Nhóm của tôi
+- `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
 **Quản trị viên (`admin`):**
 - `/` — Calendar view lịch tập (tạo/sửa/xóa session)
@@ -125,8 +127,9 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/admin/club-members` — Thành viên CLB (toàn hệ thống)
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
 - `/fund` — Quản lý quỹ và học phí
+- `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
-Menu trái mọi vai trò (khách, thành viên kể cả chưa vào CLB, HLV, admin) có mục **Thư Viện Nhỏ Việt Nhật**.
+Menu trái: header KaFINIT hoặc tên CLB, ô **Thư Viện Nhỏ Việt Nhật**, nhóm Chung / Câu lạc bộ / Quản lý hoặc Quản trị / Tài khoản (Thông tin cá nhân, Đăng xuất). Đã đăng nhập mà hồ sơ chưa tải xong vẫn hiện Tài khoản với Đăng xuất.
 
 ### Form đăng ký tài khoản (`/signup`)
 
@@ -309,7 +312,7 @@ Container(
 | Fund | Unpaid row | `Colors.yellow.shade50` bg, text `Colors.orange.shade800` |
 | Fund | Header | `colorScheme.primaryContainer` |
 | Registration | Avatar | `colorScheme.primaryContainer` bg |
-| Drawer | Header bg | `colorScheme.primary` |
+| Drawer | Header | nền `colorScheme.surface`, vạch dưới `colorScheme.primary` 4px |
 | Drawer | Selected item | `colorScheme.primary` text + icon |
 | Admin | Delete action | `Colors.red[400]` |
 

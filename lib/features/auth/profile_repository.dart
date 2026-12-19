@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
+/// Firestore update/commit chờ server; hết giờ thì UI mở khoá, ghi có thể xong sau.
+const kProfileWriteTimeout = Duration(seconds: 15);
 
 /// Các trường được phép ghi khi sửa hồ sơ. Không gồm role/email/CLB/createdAt.
 const kProfileWritableFields = <String>{
@@ -44,11 +49,14 @@ class ProfileRepository {
   ProfileRepository({
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
-  })  : _db = firestore ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance;
+  })  : _firestore = firestore,
+        _authOverride = auth;
 
-  final FirebaseFirestore _db;
-  final FirebaseAuth _auth;
+  final FirebaseFirestore? _firestore;
+  final FirebaseAuth? _authOverride;
+
+  FirebaseFirestore get _db => _firestore ?? FirebaseFirestore.instance;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
   CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
@@ -57,25 +65,32 @@ class ProfileRepository {
 
   Future<void> updateFields(String uid, Map<String, dynamic> fields) async {
     final data = sanitizeProfileUpdate(fields);
-    await _users.doc(uid).update(data);
+    await _users.doc(uid).update(data).timeout(kProfileWriteTimeout);
   }
 
   /// Đổi tên: users.fullName + club-members.memberName trong cùng WriteBatch.
   Future<void> updateFullName(String uid, String fullName) async {
     final name = fullName.trim();
     final data = sanitizeProfileUpdate({'fullName': name});
-    final batch = _db.batch();
-    batch.update(_users.doc(uid), data);
+    await () async {
+      final batch = _db.batch();
+      batch.update(_users.doc(uid), data);
 
-    final snap = await _members.where('userId', isEqualTo: uid).get();
-    for (final doc in snap.docs) {
-      batch.update(doc.reference, {'memberName': name});
-    }
-    await batch.commit();
+      final snap = await _members.where('userId', isEqualTo: uid).get();
+      for (final doc in snap.docs) {
+        batch.update(doc.reference, {'memberName': name});
+      }
+      await batch.commit();
+    }()
+        .timeout(kProfileWriteTimeout);
 
     final user = _auth.currentUser;
     if (user != null && user.uid == uid) {
-      await user.updateDisplayName(name);
+      try {
+        await user.updateDisplayName(name);
+      } catch (_) {
+        // Batch đã commit; displayName chỉ là bản sao trên Auth.
+      }
     }
   }
 }

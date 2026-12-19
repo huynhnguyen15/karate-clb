@@ -54,6 +54,18 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
   return ref.watch(authStateProvider).valueOrNull != null;
 });
 
+final currentUidProvider = Provider<String?>((ref) {
+  return ref.watch(authStateProvider).valueOrNull?.uid ??
+      ref.read(authRepositoryProvider).currentUser?.uid;
+});
+
+final hasPasswordLoginProvider = Provider<bool>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull ??
+      ref.read(authRepositoryProvider).currentUser;
+  if (user == null) return false;
+  return user.providerData.any((p) => p.providerId == 'password');
+});
+
 final currentUserClubIdProvider = Provider<String?>((ref) {
   return ref.watch(userProfileProvider).valueOrNull?['clubId'] as String?;
 });

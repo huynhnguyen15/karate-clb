@@ -1,0 +1,85 @@
+import 'package:clb_app/core/theme/app_theme.dart';
+import 'package:clb_app/features/auth/auth_provider.dart';
+import 'package:clb_app/features/auth/profile_repository.dart';
+import 'package:clb_app/features/auth/profile_screen.dart';
+import 'package:clb_app/features/clubs/club_provider.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+class _FailingProfileRepository extends ProfileRepository {
+  @override
+  Future<void> updateFields(String uid, Map<String, dynamic> fields) async {
+    throw Exception('save failed');
+  }
+
+  @override
+  Future<void> updateFullName(String uid, String fullName) async {
+    throw Exception('save failed');
+  }
+}
+
+void main() {
+  testWidgets('lưu lỗi thì thông báo hiện trong sheet và dữ liệu đã nhập còn nguyên',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+
+    final router = GoRouter(
+      initialLocation: '/profile',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const SizedBox.shrink(),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => const ProfileScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          isAdminProvider.overrideWithValue(true),
+          isCoachProvider.overrideWithValue(false),
+          isMemberProvider.overrideWithValue(false),
+          currentUidProvider.overrideWithValue('uid-1'),
+          hasPasswordLoginProvider.overrideWithValue(false),
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+          userProfileProvider.overrideWith(
+            (ref) => Stream.value({
+              'role': 'admin',
+              'fullName': 'Nguyễn Văn A',
+              'email': 'a@example.com',
+              'phoneNumber': '09012345678',
+              'address': 'Tokyo',
+            }),
+          ),
+          effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+          profileRepositoryProvider.overrideWithValue(_FailingProfileRepository()),
+        ],
+        child: MaterialApp.router(
+          theme: appTheme,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Đổi địa chỉ'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), 'Osaka mới');
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Không lưu được. Vui lòng thử lại.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('Osaka mới'), findsOneWidget);
+    expect(find.text('Huỷ'), findsOneWidget);
+    expect(find.text('Đổi địa chỉ'), findsOneWidget);
+  });
+}
