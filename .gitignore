@@ -48,6 +48,13 @@ app.*.map.json
 functions/node_modules/
 functions/package-lock.json
 
+# Firestore rules unit tests
+test/rules/node_modules/
+test/rules/firestore-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
 # Android release signing. Copy android/key.properties.example and keep the
 # real keystore off git.
 android/key.properties
