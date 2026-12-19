@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/auth_provider.dart';
+import '../../features/auth/sign_out.dart';
 import '../../features/clubs/club_provider.dart';
 import '../../features/groups/group_provider.dart';
 import '../open_library.dart';
@@ -15,8 +16,7 @@ class AppDrawer extends ConsumerWidget {
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
     final router = GoRouter.of(context);
     Navigator.of(context).pop();
-    await ref.read(authRepositoryProvider).signOut();
-    router.go('/logged-out');
+    await signOutAndShowLoggedOut(ref: ref, router: router);
   }
 
   void _go(BuildContext context, String route, {bool push = false}) {

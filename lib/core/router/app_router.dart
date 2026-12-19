@@ -49,6 +49,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
+      // Giữ /logged-out cả khi authStateProvider còn user cũ sau signOut
+      // (kể cả tài khoản chưa có hồ sơ trên /onboarding).
+      if (loc == '/logged-out') return null;
+
       final profileAsync = ref.read(userProfileProvider);
       // Profile đang load: chưa redirect onboarding hay home.
       if (!profileAsync.hasValue) return null;
@@ -59,7 +63,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return '/onboarding';
       }
 
-      if (loc == '/logged-out') return '/';
       if (loc == '/onboarding' || loc == '/login' || loc == '/signup') {
         return '/';
       }

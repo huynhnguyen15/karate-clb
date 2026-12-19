@@ -9,6 +9,7 @@ import '../guest/guest_user_repository.dart';
 import '../../shared/widgets/dojo_mark.dart';
 import 'account_profile_form.dart';
 import 'auth_provider.dart';
+import 'sign_out.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -58,8 +59,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _signOut() async {
     setState(() => _isLoading = true);
     try {
-      await ref.read(authRepositoryProvider).signOut();
-      if (mounted) context.go('/logged-out');
+      await signOutAndShowLoggedOut(
+        ref: ref,
+        router: GoRouter.of(context),
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
