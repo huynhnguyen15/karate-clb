@@ -9,6 +9,9 @@ class AppPageHeader extends StatelessWidget {
   final String? statusChip;
   final VoidCallback onClose;
   final String closeTooltip;
+  final Color? backgroundColor;
+  final Color? closeIconColor;
+  final Color? accentColor;
 
   const AppPageHeader({
     super.key,
@@ -17,6 +20,9 @@ class AppPageHeader extends StatelessWidget {
     this.statusChip,
     required this.onClose,
     required this.closeTooltip,
+    this.backgroundColor,
+    this.closeIconColor,
+    this.accentColor,
   });
 
   @override
@@ -25,9 +31,11 @@ class AppPageHeader extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final hasTitle = title != null && title!.trim().isNotEmpty;
     final hasSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
+    final closeColor = closeIconColor ?? colorScheme.onSurfaceVariant;
+    final barColor = accentColor ?? colorScheme.primary;
 
     return Material(
-      color: colorScheme.surface,
+      color: backgroundColor ?? colorScheme.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -71,7 +79,7 @@ class AppPageHeader extends StatelessWidget {
                   IconButton(
                     tooltip: closeTooltip,
                     onPressed: onClose,
-                    icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant),
+                    icon: Icon(Icons.close, color: closeColor),
                   ),
                 ],
               ),
@@ -101,12 +109,12 @@ class AppPageHeader extends StatelessWidget {
                   IconButton(
                     tooltip: closeTooltip,
                     onPressed: onClose,
-                    icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant),
+                    icon: Icon(Icons.close, color: closeColor),
                   ),
                 ],
               ),
             ),
-          Container(height: 4, color: colorScheme.primary),
+          Container(height: 4, color: barColor),
         ],
       ),
     );

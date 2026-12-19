@@ -9,6 +9,16 @@ import '../open_library.dart';
 import 'app_page_header.dart';
 import 'app_version_label.dart';
 
+const kDrawerBackground = Color(0xFFFFFFFF);
+const kDrawerText = Color(0xFF333333);
+const kDrawerMuted = Color(0xFF767676);
+const kDrawerAccent = Color(0xFF1565C0);
+const kDrawerLibraryBorder = Color(0xFFD9D9D9);
+const kDrawerDivider = Color(0xFFDCDCDC);
+const kDrawerChevron = Color(0xFF9B9B9B);
+const kDrawerLogout = Color(0xFFB3261E);
+const kDrawerMaxWidth = 440.0;
+
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key});
 
@@ -56,7 +66,15 @@ class AppDrawer extends ConsumerWidget {
       currentRoute: currentRoute,
     );
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final drawerWidth =
+        screenWidth < kDrawerMaxWidth ? screenWidth : kDrawerMaxWidth;
+
     return Drawer(
+      width: drawerWidth,
+      backgroundColor: kDrawerBackground,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -65,6 +83,9 @@ class AppDrawer extends ConsumerWidget {
               statusChip: statusChip,
               closeTooltip: 'Đóng menu',
               onClose: () => Navigator.of(context).pop(),
+              backgroundColor: kDrawerBackground,
+              closeIconColor: kDrawerMuted,
+              accentColor: kDrawerAccent,
             ),
             Expanded(
               child: ListView(
@@ -79,17 +100,16 @@ class AppDrawer extends ConsumerWidget {
                   ),
                   for (var s = 0; s < sections.length; s++) ...[
                     _SectionHeader(title: sections[s].title),
-                    for (var i = 0; i < sections[s].items.length; i++)
-                      _MenuRow(
-                        item: sections[s].items[i],
-                        showDivider: !(s == sections.length - 1 &&
-                            i == sections[s].items.length - 1),
-                      ),
+                    for (final item in sections[s].items)
+                      _MenuRow(item: item),
                   ],
                 ],
               ),
             ),
-            const AppVersionLabel(),
+            const AppVersionLabel(
+              color: kDrawerMuted,
+              fontSize: 12,
+            ),
           ],
         ),
       ),
@@ -338,50 +358,55 @@ class _LibraryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       label: 'Thư Viện Nhỏ Việt Nhật',
       excludeSemantics: true,
       onTap: () => _open(context),
       child: Material(
-        color: colorScheme.surface,
+        color: kDrawerBackground,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
-          side: BorderSide(color: colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(4),
+          side: const BorderSide(color: kDrawerLibraryBorder),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(4),
           onTap: () => _open(context),
-          child: SizedBox(
-            width: 92,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: 96,
+              maxWidth: 96,
+              minHeight: 84,
+            ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(4, 9, 4, 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     child: Image.asset(
                       'assets/images/thu_vien_nho.png',
-                      width: 48,
-                      height: 48,
+                      width: 38,
+                      height: 38,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Icon(
+                      errorBuilder: (_, __, ___) => const Icon(
                         Icons.menu_book_outlined,
-                        size: 48,
-                        color: colorScheme.primary,
+                        size: 38,
+                        color: kDrawerAccent,
                       ),
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
+                  const Text(
                     'Thư viện\nViệt Nhật',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          height: 1.25,
-                          color: colorScheme.onSurface,
-                        ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.25,
+                      color: kDrawerText,
+                    ),
                   ),
                 ],
               ),
@@ -399,21 +424,22 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 5),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsets.fromLTRB(12, 5, 12, 4),
+      decoration: const BoxDecoration(
+        color: kDrawerBackground,
         border: Border(
-          bottom: BorderSide(color: colorScheme.outlineVariant),
+          bottom: BorderSide(color: kDrawerDivider),
         ),
       ),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: kDrawerMuted,
+        ),
       ),
     );
   }
@@ -421,56 +447,52 @@ class _SectionHeader extends StatelessWidget {
 
 class _MenuRow extends StatelessWidget {
   final _MenuItemData item;
-  final bool showDivider;
 
-  const _MenuRow({required this.item, required this.showDivider});
+  const _MenuRow({required this.item});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final color = item.isLogout
-        ? colorScheme.error
-        : (item.selected ? colorScheme.primary : colorScheme.onSurface);
+    final color = item.isLogout ? kDrawerLogout : kDrawerText;
 
-    return Material(
-      color: item.selected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.45)
-          : colorScheme.surface,
-      child: InkWell(
-        onTap: item.onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            border: showDivider
-                ? Border(
-                    bottom: BorderSide(color: colorScheme.outlineVariant),
-                  )
-                : null,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: color,
-                    fontWeight:
-                        item.selected ? FontWeight.w600 : FontWeight.normal,
+    return Semantics(
+      selected: item.selected,
+      child: Material(
+        color: kDrawerBackground,
+        child: InkWell(
+          onTap: item.onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 50),
+            padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+            decoration: BoxDecoration(
+              border: item.isLogout
+                  ? null
+                  : const Border(
+                      bottom: BorderSide(color: kDrawerDivider),
+                    ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: 0,
+                      color: color,
+                    ),
                   ),
                 ),
-              ),
-              if (!item.isLogout)
-                Icon(
-                  Icons.chevron_right,
-                  color: item.selected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
-                ),
-            ],
+                if (!item.isLogout)
+                  const Icon(
+                    Icons.chevron_right,
+                    color: kDrawerChevron,
+                    weight: 300,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

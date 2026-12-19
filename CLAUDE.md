@@ -312,8 +312,8 @@ Container(
 | Fund | Unpaid row | `Colors.yellow.shade50` bg, text `Colors.orange.shade800` |
 | Fund | Header | `colorScheme.primaryContainer` |
 | Registration | Avatar | `colorScheme.primaryContainer` bg |
-| Drawer | Header | nền `colorScheme.surface`, vạch dưới `colorScheme.primary` 4px |
-| Drawer | Selected item | `colorScheme.primary` text + icon |
+| Drawer | Header | nền `#FFFFFF`, nút đóng `#767676`, vạch dưới `0xFF1565C0` 4px |
+| Drawer | Selected item | không tô nền, không đổi màu hay độ đậm; giữ Semantics selected |
 | Admin | Delete action | `Colors.red[400]` |
 
 ---

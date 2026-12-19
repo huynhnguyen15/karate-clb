@@ -3,7 +3,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 /// Số phiên bản nhỏ ở đáy menu. Ẩn khi chưa đọc được, không báo lỗi.
 class AppVersionLabel extends StatefulWidget {
-  const AppVersionLabel({super.key});
+  final Color? color;
+  final double? fontSize;
+
+  const AppVersionLabel({super.key, this.color, this.fontSize});
 
   /// Bỏ hậu tố `-dev` của bản Android flavor dev.
   static String displayVersion(String raw) {
@@ -48,7 +51,8 @@ class _AppVersionLabelState extends State<AppVersionLabel> {
         child: Text(
           _version,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+                color: widget.color ?? colorScheme.onSurfaceVariant,
+                fontSize: widget.fontSize,
               ),
         ),
       ),
