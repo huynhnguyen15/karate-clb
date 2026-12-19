@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../guest/guest_user_model.dart';
+import 'account_profile_validators.dart';
 
-final accountEmailRegex = RegExp(r'^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$');
-final accountJpPhoneRegex = RegExp(r'^\d{11}$');
+export 'account_profile_validators.dart';
 
 class AccountSectionLabel extends StatelessWidget {
   final String title;
@@ -93,8 +93,7 @@ class AccountProfileFormFields extends StatelessWidget {
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.person_outline),
           ),
-          validator: (v) =>
-              (v == null || v.trim().isEmpty) ? 'Vui lòng nhập họ tên' : null,
+          validator: validateAccountFullName,
         ),
         const SizedBox(height: 16),
         TextFormField(
@@ -109,15 +108,7 @@ class AccountProfileFormFields extends StatelessWidget {
             prefixIcon: const Icon(Icons.email_outlined),
             hintText: emailReadOnly ? null : 'example@email.com',
           ),
-          validator: (v) {
-            if (v == null || v.trim().isEmpty) {
-              return 'Vui lòng nhập email';
-            }
-            if (!accountEmailRegex.hasMatch(v.trim())) {
-              return 'Email không đúng định dạng';
-            }
-            return null;
-          },
+          validator: validateAccountEmail,
         ),
         const SizedBox(height: 16),
         TextFormField(
@@ -135,15 +126,7 @@ class AccountProfileFormFields extends StatelessWidget {
             helperText: 'Số điện thoại Nhật 11 chữ số',
             counterText: '',
           ),
-          validator: (v) {
-            if (v == null || v.trim().isEmpty) {
-              return 'Vui lòng nhập số điện thoại';
-            }
-            if (!accountJpPhoneRegex.hasMatch(v.trim())) {
-              return 'SĐT không hợp lệ — cần đúng 11 chữ số (VD: 09012345678)';
-            }
-            return null;
-          },
+          validator: validateAccountPhone,
         ),
         const SizedBox(height: 16),
         TextFormField(
@@ -156,8 +139,7 @@ class AccountProfileFormFields extends StatelessWidget {
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.home_outlined),
           ),
-          validator: (v) =>
-              (v == null || v.trim().isEmpty) ? 'Vui lòng nhập địa chỉ' : null,
+          validator: validateAccountAddress,
         ),
         const SizedBox(height: 24),
         const AccountSectionLabel('Thông tin Visa'),
@@ -169,16 +151,9 @@ class AccountProfileFormFields extends StatelessWidget {
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.credit_card_outlined),
           ),
-          items: const [
-            DropdownMenuItem(value: 'Du học sinh', child: Text('Du học sinh')),
-            DropdownMenuItem(value: 'Kĩ sư', child: Text('Kĩ sư')),
-            DropdownMenuItem(
-                value: 'Thực tập sinh', child: Text('Thực tập sinh')),
-            DropdownMenuItem(value: 'Gino', child: Text('Gino')),
-            DropdownMenuItem(value: 'Vĩnh trú', child: Text('Vĩnh trú')),
-          ],
+          items: accountVisaDropdownItems(selectedVisa),
           onChanged: onVisaChanged,
-          validator: (v) => v == null ? 'Vui lòng chọn loại visa' : null,
+          validator: validateAccountVisa,
         ),
         const SizedBox(height: 16),
         InkWell(
@@ -218,12 +193,7 @@ class AccountProfileFormFields extends StatelessWidget {
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.flag_outlined),
           ),
-          items: GuestTrainingPurpose.values
-              .map((p) => DropdownMenuItem(
-                    value: p,
-                    child: Text(p.label),
-                  ))
-              .toList(),
+          items: accountPurposeDropdownItems(),
           onChanged: (v) {
             if (v != null) onPurposeChanged(v);
           },
@@ -236,12 +206,7 @@ class AccountProfileFormFields extends StatelessWidget {
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.timer_outlined),
           ),
-          items: GuestTrainingExperience.values
-              .map((e) => DropdownMenuItem(
-                    value: e,
-                    child: Text(e.label),
-                  ))
-              .toList(),
+          items: accountExperienceDropdownItems(),
           onChanged: (v) {
             if (v != null) onExperienceChanged(v);
           },
@@ -266,9 +231,7 @@ class AccountProfileFormFields extends StatelessWidget {
                 onPressed: onToggleObscurePassword,
               ),
             ),
-            validator: (v) => (v == null || v.length < 6)
-                ? 'Mật khẩu tối thiểu 6 ký tự'
-                : null,
+            validator: validateAccountPassword,
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -286,9 +249,8 @@ class AccountProfileFormFields extends StatelessWidget {
                 onPressed: onToggleObscureConfirm,
               ),
             ),
-            validator: (v) => v != passwordCtrl?.text
-                ? 'Mật khẩu xác nhận không khớp'
-                : null,
+            validator: (v) =>
+                validateAccountPasswordConfirm(v, passwordCtrl?.text ?? ''),
           ),
         ],
       ],

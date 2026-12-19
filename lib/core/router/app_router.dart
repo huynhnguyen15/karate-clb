@@ -9,6 +9,7 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/auth/logged_out_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/onboarding_screen.dart';
+import '../../features/auth/profile_screen.dart';
 import '../../features/auth/signup_screen.dart';
 import '../../features/clubs/admin_club_member_screen.dart';
 import '../../features/clubs/admin_club_screen.dart';
@@ -42,7 +43,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
 
       if (user == null) {
-        if (loc == '/onboarding' || loc == '/club/join') return '/login';
+        if (loc == '/onboarding' || loc == '/club/join' || loc == '/profile') {
+          return '/login';
+        }
         return null;
       }
 
@@ -86,6 +89,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
       ),
       GoRoute(
         path: '/club/join',

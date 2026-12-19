@@ -45,12 +45,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   Future<void> _pickVisaDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(now.year + 1),
-      firstDate: now,
-      lastDate: DateTime(2100),
+    final picked = await pickAccountVisaDate(
+      context,
+      current: _visaExpiredDate,
     );
     if (picked != null) setState(() => _visaExpiredDate = picked);
   }
