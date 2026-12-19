@@ -4,7 +4,7 @@ import '../../core/theme/app_theme.dart';
 
 /// Header dùng chung cho menu trái và màn Thông tin cá nhân.
 class AppPageHeader extends StatelessWidget {
-  final String title;
+  final String? title;
   final String? subtitle;
   final String? statusChip;
   final VoidCallback onClose;
@@ -12,7 +12,7 @@ class AppPageHeader extends StatelessWidget {
 
   const AppPageHeader({
     super.key,
-    required this.title,
+    this.title,
     this.subtitle,
     this.statusChip,
     required this.onClose,
@@ -23,6 +23,7 @@ class AppPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final hasTitle = title != null && title!.trim().isNotEmpty;
     final hasSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
 
     return Material(
@@ -30,50 +31,81 @@ class AppPageHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      if (hasSubtitle) ...[
-                        const SizedBox(height: 4),
+          if (hasTitle)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          subtitle!,
-                          maxLines: 2,
+                          title!,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
                           ),
                         ),
+                        if (hasSubtitle) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                        if (statusChip != null) ...[
+                          const SizedBox(height: 6),
+                          _StatusChip(label: statusChip!),
+                        ],
                       ],
-                      if (statusChip != null) ...[
-                        const SizedBox(height: 6),
-                        _StatusChip(label: statusChip!),
-                      ],
-                    ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: closeTooltip,
-                  onPressed: onClose,
-                  icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant),
-                ),
-              ],
+                  IconButton(
+                    tooltip: closeTooltip,
+                    onPressed: onClose,
+                    icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: statusChip == null
+                        ? const SizedBox.shrink()
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              return Align(
+                                alignment: Alignment.centerLeft,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: constraints.maxWidth,
+                                  ),
+                                  child: _StatusChip(label: statusChip!),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  IconButton(
+                    tooltip: closeTooltip,
+                    onPressed: onClose,
+                    icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
             ),
-          ),
           Container(height: 4, color: colorScheme.primary),
         ],
       ),
@@ -108,6 +140,7 @@ class _StatusChip extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        softWrap: false,
         style: const TextStyle(
           color: kApprovedStatusChipForeground,
           fontSize: 11,

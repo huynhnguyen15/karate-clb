@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/sign_out.dart';
 import '../../features/clubs/club_provider.dart';
-import '../../features/groups/group_provider.dart';
 import '../open_library.dart';
 import 'app_page_header.dart';
 import 'app_version_label.dart';
@@ -36,22 +35,13 @@ class AppDrawer extends ConsumerWidget {
     final isMember = ref.watch(isMemberProvider);
     final profileAsync = ref.watch(userProfileProvider);
     final profile = profileAsync.valueOrNull;
-    final selectedIds = ref.watch(selectedGroupIdsProvider);
     final membership = ref.watch(effectiveClubMembershipProvider);
     final currentRoute = GoRouterState.of(context).uri.path;
     final profileLoaded = profileAsync.hasValue;
     final hasProfile = profile != null;
-
-    final header = _headerForRole(
-      isGuest: isGuest,
-      isAdmin: isAdmin,
-      isCoach: isCoach,
+    final statusChip = _statusChipForMember(
       isMember: isMember,
-      hasProfile: hasProfile,
-      profileLoaded: profileLoaded,
-      profile: profile,
       membership: membership,
-      selectedCount: selectedIds.length,
     );
     final sections = _sectionsForRole(
       context: context,
@@ -72,9 +62,7 @@ class AppDrawer extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppPageHeader(
-              title: header.title,
-              subtitle: header.subtitle,
-              statusChip: header.statusChip,
+              statusChip: statusChip,
               closeTooltip: 'Đóng menu',
               onClose: () => Navigator.of(context).pop(),
             ),
@@ -108,70 +96,18 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
-  _DrawerHeaderData _headerForRole({
-    required bool isGuest,
-    required bool isAdmin,
-    required bool isCoach,
+  String? _statusChipForMember({
     required bool isMember,
-    required bool hasProfile,
-    required bool profileLoaded,
-    required Map<String, dynamic>? profile,
     required MyClubMembership membership,
-    required int selectedCount,
   }) {
-    if (isGuest) {
-      return const _DrawerHeaderData(
-        title: 'KaFINIT',
-        subtitle: 'Xem lịch và thông báo',
-      );
+    if (!isMember) return null;
+    if (membership.isPending) {
+      return 'Chờ duyệt: ${membership.clubName ?? 'CLB'}';
     }
-    if (!profileLoaded) {
-      return const _DrawerHeaderData(title: 'KaFINIT');
+    if (!membership.isActive) {
+      return 'Chưa vào CLB';
     }
-    if (!hasProfile) {
-      return const _DrawerHeaderData(
-        title: 'KaFINIT',
-        subtitle: 'Hoàn tất hồ sơ để tiếp tục',
-      );
-    }
-    if (isAdmin) {
-      final groups = selectedCount > 0 ? ' · $selectedCount nhóm đã chọn' : '';
-      return _DrawerHeaderData(
-        title: 'KaFINIT',
-        subtitle: 'Quản trị viên$groups',
-      );
-    }
-    if (isCoach) {
-      return _DrawerHeaderData(
-        title: _clubTitle(profile?['clubName'] as String?),
-        subtitle: 'Huấn luyện viên',
-      );
-    }
-    if (isMember) {
-      if (membership.isPending) {
-        return _DrawerHeaderData(
-          title: 'KaFINIT',
-          statusChip: 'Chờ duyệt: ${membership.clubName ?? 'CLB'}',
-        );
-      }
-      if (!membership.isActive) {
-        return const _DrawerHeaderData(
-          title: 'KaFINIT',
-          statusChip: 'Chưa vào CLB',
-        );
-      }
-      final clubName = membership.clubName ?? profile?['clubName'] as String?;
-      return _DrawerHeaderData(
-        title: _clubTitle(clubName),
-        subtitle: '$selectedCount nhóm đã chọn',
-      );
-    }
-    return const _DrawerHeaderData(title: 'KaFINIT');
-  }
-
-  String _clubTitle(String? clubName) {
-    final name = clubName?.trim() ?? '';
-    return name.isEmpty ? 'KaFINIT' : name;
+    return null;
   }
 
   List<_MenuSection> _sectionsForRole({
@@ -370,18 +306,6 @@ class AppDrawer extends ConsumerWidget {
       account,
     ];
   }
-}
-
-class _DrawerHeaderData {
-  final String title;
-  final String? subtitle;
-  final String? statusChip;
-
-  const _DrawerHeaderData({
-    required this.title,
-    this.subtitle,
-    this.statusChip,
-  });
 }
 
 class _MenuSection {

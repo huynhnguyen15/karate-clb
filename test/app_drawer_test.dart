@@ -122,6 +122,16 @@ void main() {
     expect(find.bySemanticsLabel('Thư Viện Nhỏ Việt Nhật'), findsOneWidget);
     expect(find.text('Thư viện\nViệt Nhật'), findsOneWidget);
     expect(find.text('Lịch tập luyện'), findsOneWidget);
+    expect(find.text('KaFINIT'), findsNothing);
+    expect(find.text('Quản trị viên'), findsNothing);
+    expect(find.text('Huấn luyện viên'), findsNothing);
+    expect(find.byTooltip('Đóng menu'), findsOneWidget);
+  }
+
+  void expectCloseButtonOnRight(WidgetTester tester) {
+    final drawerRight = tester.getRect(find.byType(Drawer)).right;
+    final closeRight = tester.getRect(find.byTooltip('Đóng menu')).right;
+    expect(closeRight, closeTo(drawerRight, 8));
   }
 
   Future<void> expectMenuItem(WidgetTester tester, String text) async {
@@ -152,7 +162,8 @@ void main() {
         ],
       );
       expectNoOverflow(tester);
-      expect(find.text('KaFINIT'), findsOneWidget);
+      expectCloseButtonOnRight(tester);
+      expect(find.text('Chưa vào CLB'), findsNothing);
       await expectMenuItem(tester, 'Đăng nhập / Đăng ký');
       expect(find.text('Đăng xuất'), findsNothing);
       expect(find.text('Thông tin cá nhân'), findsNothing);
@@ -183,7 +194,7 @@ void main() {
         ],
       );
       expectNoOverflow(tester);
-      expect(find.text('KaFINIT'), findsOneWidget);
+      expectCloseButtonOnRight(tester);
       expect(find.text('Chưa vào CLB'), findsOneWidget);
       await expectMenuItem(tester, 'Đăng ký vào CLB');
       await expectMenuItem(tester, 'Thông tin cá nhân');
@@ -222,7 +233,9 @@ void main() {
         ],
       );
       expectNoOverflow(tester);
-      expect(find.text('CLB Karate Tokyo'), findsOneWidget);
+      expectCloseButtonOnRight(tester);
+      expect(find.text('CLB Karate Tokyo'), findsNothing);
+      expect(find.text('Chưa vào CLB'), findsNothing);
       await expectMenuItem(tester, 'Nhóm của tôi');
       expect(find.text('Đăng ký vào CLB'), findsNothing);
       await expectMenuItem(tester, 'Thông tin cá nhân');
@@ -252,12 +265,51 @@ void main() {
         ],
       );
       expectNoOverflow(tester);
-      expect(find.text('KaFINIT'), findsOneWidget);
-      expect(find.text('Quản trị viên'), findsOneWidget);
+      expectCloseButtonOnRight(tester);
       await expectMenuItem(tester, 'Quản lý CLB');
       await expectMenuItem(tester, 'Danh sách đăng ký');
       await expectMenuItem(tester, 'Thông tin cá nhân');
       expect(find.text('Admin User'), findsNothing);
+      await expectMenuItem(tester, 'Đăng xuất');
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('menu thành viên chờ duyệt tên CLB dài 320x568 không overflow',
+      (tester) async {
+    const longClubName =
+        'Câu lạc bộ Karate cộng đồng người Việt tại khu vực Tokyo và vùng phụ cận';
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpDrawer(
+        tester,
+        overrides: [
+          isGuestProvider.overrideWithValue(false),
+          isAdminProvider.overrideWithValue(false),
+          isCoachProvider.overrideWithValue(false),
+          isMemberProvider.overrideWithValue(true),
+          userProfileProvider.overrideWith(
+            (ref) => Stream.value({
+              'role': 'member_user',
+              'fullName': 'Nguyễn Văn A',
+            }),
+          ),
+          effectiveClubMembershipProvider.overrideWithValue(
+            const MyClubMembership(
+              status: ClubMembershipStatus.pending,
+              clubName: longClubName,
+            ),
+          ),
+        ],
+      );
+      expectNoOverflow(tester);
+      expectCloseButtonOnRight(tester);
+      expect(find.text('Chờ duyệt: $longClubName'), findsOneWidget);
+      final chipRect = tester.getRect(find.text('Chờ duyệt: $longClubName'));
+      final closeRect = tester.getRect(find.byTooltip('Đóng menu'));
+      expect(chipRect.right, lessThanOrEqualTo(closeRect.left + 0.5));
+      await expectMenuItem(tester, 'Thông tin cá nhân');
       await expectMenuItem(tester, 'Đăng xuất');
     } finally {
       semantics.dispose();

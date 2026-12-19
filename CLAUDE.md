@@ -129,7 +129,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/fund` — Quản lý quỹ và học phí
 - `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
-Menu trái: header KaFINIT hoặc tên CLB, ô **Thư Viện Nhỏ Việt Nhật**, nhóm Chung / Câu lạc bộ / Quản lý hoặc Quản trị / Tài khoản (Thông tin cá nhân, Đăng xuất). Đã đăng nhập mà hồ sơ chưa tải xong vẫn hiện Tài khoản với Đăng xuất.
+Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút đóng, ô **Thư Viện Nhỏ Việt Nhật**, nhóm Chung / Câu lạc bộ / Quản lý hoặc Quản trị / Tài khoản (Thông tin cá nhân, Đăng xuất). Đã đăng nhập mà hồ sơ chưa tải xong vẫn hiện Tài khoản với Đăng xuất.
 
 ### Form đăng ký tài khoản (`/signup`)
 
