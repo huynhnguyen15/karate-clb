@@ -126,6 +126,77 @@ class AuthRepository {
     return user.providerData.any((p) => p.providerId == 'password');
   }
 
+  bool get hasGoogleProvider {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    return user.providerData.any((p) => p.providerId == 'google.com');
+  }
+
+  Future<void> reauthenticateWithPassword(String password) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',
+      );
+    }
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: password,
+    );
+    await user.reauthenticateWithCredential(credential);
+  }
+
+  /// Returns `false` when the user cancels Google reauth.
+  Future<bool> reauthenticateWithGoogle() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',
+      );
+    }
+    if (kIsWeb) {
+      try {
+        await user.reauthenticateWithPopup(GoogleAuthProvider());
+        return true;
+      } on FirebaseAuthException catch (e) {
+        if (_isGoogleCancel(e.code)) return false;
+        rethrow;
+      }
+    }
+
+    await _ensureGoogleInitialized();
+    try {
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        throw FirebaseAuthException(
+          code: 'missing-id-token',
+          message: 'Google Sign-In did not return an ID token.',
+        );
+      }
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      await user.reauthenticateWithCredential(credential);
+      return true;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return false;
+      rethrow;
+    }
+  }
+
+  Future<void> deleteUserProfile(String uid) async {
+    if (uid.isEmpty) return;
+    await _users.doc(uid).delete();
+  }
+
+  Future<void> deleteAuthUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.delete();
+  }
+
   Future<void> signOut() async {
     if (!kIsWeb && AppConfig.enableGoogleSignIn) {
       try {

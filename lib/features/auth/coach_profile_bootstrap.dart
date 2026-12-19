@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../clubs/club_provider.dart';
 import '../clubs/coach_access.dart';
+import 'account_deletion.dart';
 import 'auth_provider.dart';
 
 const kCoachBootstrapTimeout = Duration(seconds: 15);
@@ -35,6 +36,7 @@ final coachProfileBootstrapProvider = Provider<void>((ref) {
   });
   ref.listen(userProfileProvider, (_, __) => _maybeCreate(ref));
   ref.listen(clubsStreamProvider, (_, __) => _maybeCreate(ref));
+  ref.listen(accountDeletionInProgressProvider, (_, __) => _maybeCreate(ref));
   Future.microtask(() => _maybeCreate(ref));
 });
 
@@ -42,6 +44,7 @@ final _bootstrapInFlightProvider = StateProvider<bool>((ref) => false);
 
 Future<void> _maybeCreate(Ref ref) async {
   if (ref.read(_bootstrapInFlightProvider)) return;
+  if (ref.read(accountDeletionInProgressProvider)) return;
   final user = ref.read(authStateProvider).valueOrNull;
   if (user == null) return;
   if (ref.read(coachBootstrapFailedUidProvider) == user.uid) return;
@@ -77,6 +80,7 @@ Future<void> _maybeCreate(Ref ref) async {
 final coachBootstrapPendingProvider = Provider<bool>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return false;
+  if (ref.watch(accountDeletionInProgressProvider)) return false;
   if (ref.watch(coachBootstrapFailedUidProvider) == user.uid) return false;
   final profileAsync = ref.watch(userProfileProvider);
   if (!profileAsync.hasValue || profileAsync.valueOrNull != null) {

@@ -86,6 +86,13 @@ final hasPasswordLoginProvider = Provider<bool>((ref) {
   return user.providerData.any((p) => p.providerId == 'password');
 });
 
+final hasGoogleLoginProvider = Provider<bool>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull ??
+      ref.read(authRepositoryProvider).currentUser;
+  if (user == null) return false;
+  return user.providerData.any((p) => p.providerId == 'google.com');
+});
+
 bool _isFormerCoach(Ref ref) {
   return isFormerCoachProfile(
     profile: ref.watch(userProfileProvider).valueOrNull,

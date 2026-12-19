@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/announcements/announcement_form_screen.dart';
 import '../../features/announcements/announcement_model.dart';
 import '../../features/announcements/announcement_screen.dart';
+import '../../features/auth/account_deletion.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/coach_profile_bootstrap.dart';
 import '../../features/auth/logged_out_screen.dart';
@@ -35,6 +36,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.listen(clubsStreamProvider, (_, __) => refresh.ping());
   ref.listen(userRoleProvider, (_, __) => refresh.ping());
   ref.listen(coachBootstrapPendingProvider, (_, __) => refresh.ping());
+  ref.listen(accountDeletionInProgressProvider, (_, __) => refresh.ping());
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -47,6 +49,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final user = authAsync.valueOrNull;
       final loc = state.matchedLocation;
+      final deletionRedirect = redirectDuringAccountDeletion(
+        deletionInProgress: ref.read(accountDeletionInProgressProvider),
+        signedIn: user != null,
+        location: loc,
+      );
+      if (deletionRedirect != null) return deletionRedirect;
+      if (ref.read(accountDeletionInProgressProvider) && user != null) {
+        return null;
+      }
 
       if (user == null) {
         if (loc == '/onboarding' || loc == '/club/join' || loc == '/profile') {

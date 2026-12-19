@@ -191,6 +191,14 @@ Bật khi `AppConfig.enableGoogleSignIn` (`ENABLE_GOOGLE_SIGN_IN=true` và `APP_
 
 Thành viên cũ đã có `clubId` + `club-members` active giữ nguyên.
 
+### Xoá tài khoản (App Store 5.1.1(v))
+
+- `/profile` cuối màn: **Xoá tài khoản** chữ đỏ. Admin không tự xoá; hiện "Liên hệ quản trị viên khác để xoá".
+- Sheet nói rõ xoá hồ sơ, đăng ký CLB, tài khoản đăng nhập; không khôi phục được. HLV: email vẫn trong `coachEmails`, admin gỡ sau.
+- Xác thực lại: mật khẩu, hoặc Google nếu tài khoản Google. Nút đỏ xác nhận.
+- Thứ tự: xác thực lại → gỡ uid khỏi `groups.memberIds` → xoá `club-members` của mình → xoá `users/{uid}` → xoá Auth user → `/logged-out`.
+- Lỗi giữa chừng: báo trong sheet, bấm lại chạy tiếp (mỗi bước idempotent). `accountDeletionInProgressProvider` giữ router/bootstrap không đẩy `/onboarding` và không tự tạo lại `users/{uid}`.
+
 ### Scoping dữ liệu
 
 Các model sau có `clubId` và/hoặc `regionId` để phân quyền dữ liệu theo CLB:

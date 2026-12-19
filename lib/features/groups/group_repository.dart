@@ -38,4 +38,17 @@ class GroupRepository {
       'memberIds': FieldValue.arrayRemove([memberId]),
     });
   }
+
+  /// Gỡ uid khỏi mọi nhóm. Gọi lại không hỏng nếu đã gỡ.
+  Future<void> removeUidFromAllGroups(String uid) async {
+    if (uid.isEmpty) return;
+    final snap = await _collection.get();
+    for (final doc in snap.docs) {
+      final ids = List<String>.from(doc.data()['memberIds'] as List? ?? const []);
+      if (!ids.contains(uid)) continue;
+      await doc.reference.update({
+        'memberIds': FieldValue.arrayRemove([uid]),
+      });
+    }
+  }
 }

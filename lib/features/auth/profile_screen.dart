@@ -12,6 +12,8 @@ import '../../shared/widgets/stream_error_view.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
 import '../guest/guest_user_model.dart';
+import 'account_deletion.dart';
+import 'account_deletion_sheet.dart';
 import 'account_profile_validators.dart';
 import 'auth_provider.dart';
 import 'profile_repository.dart';
@@ -33,6 +35,7 @@ class ProfileScreen extends ConsumerWidget {
         isCoach ? ref.watch(coachClubsProvider) : const <ClubModel>[];
     final user = ref.watch(authStateProvider).valueOrNull;
     final hasPassword = ref.watch(hasPasswordLoginProvider);
+    final deletionInProgress = ref.watch(accountDeletionInProgressProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -57,6 +60,34 @@ class ProfileScreen extends ConsumerWidget {
                 error: (e, _) => StreamErrorView(error: e),
                 data: (profile) {
                   if (profile == null) {
+                    if (deletionInProgress) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'Đang xoá tài khoản. Bấm lại để chạy tiếp.',
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.red[400],
+                                ),
+                                onPressed: () => showAccountDeletionSheet(
+                                  context: context,
+                                  ref: ref,
+                                  isCoach: isCoach,
+                                ),
+                                child: const Text('Xoá tài khoản'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
                     return const Center(child: Text('Chưa có hồ sơ'));
                   }
                   return ListView(
@@ -125,6 +156,30 @@ class ProfileScreen extends ConsumerWidget {
                           actionLabel: 'Đổi',
                           actionSemantics: 'Đổi mục đích và thời gian tập',
                           onAction: () => _editTraining(context, ref, profile),
+                        ),
+                      const SizedBox(height: 24),
+                      if (isAdmin)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(24, 8, 24, 8),
+                          child: Text(
+                            'Liên hệ quản trị viên khác để xoá',
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: TextButton(
+                            onPressed: () => showAccountDeletionSheet(
+                              context: context,
+                              ref: ref,
+                              isCoach: isCoach,
+                            ),
+                            child: const Text(
+                              'Xoá tài khoản',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ),
                         ),
                     ],
                   );

@@ -106,4 +106,13 @@ class ClubMemberRepository {
   Future<void> deleteMember(String id) async {
     await _collection.doc(id).delete();
   }
+
+  /// Xoá mọi club-members của chính user. Gọi lại không hỏng nếu đã xoá.
+  Future<void> deleteOwnMemberships(String uid) async {
+    if (uid.isEmpty) return;
+    final snap = await _collection.where('userId', isEqualTo: uid).get();
+    for (final doc in snap.docs) {
+      await doc.reference.delete();
+    }
+  }
 }
