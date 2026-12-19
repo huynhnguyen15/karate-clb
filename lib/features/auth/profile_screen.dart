@@ -579,6 +579,7 @@ class _ProfileField extends StatelessWidget {
               child: onAction == null
                   ? const SizedBox.shrink()
                   : Semantics(
+                      container: true,
                       button: true,
                       label: actionSemantics ?? actionLabel,
                       excludeSemantics: true,
