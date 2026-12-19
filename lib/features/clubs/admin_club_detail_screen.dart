@@ -80,12 +80,18 @@ class AdminClubDetailScreen extends ConsumerWidget {
                         actionSemantics: 'Đổi khu vực',
                         onAction: () => _editRegion(context, ref, club),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 16, 16, 8),
+                      Container(
+                        width: double.infinity,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                         child: Text(
                           'Huấn luyện viên (${club.coachCount})',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                         ),
@@ -96,21 +102,24 @@ class AdminClubDetailScreen extends ConsumerWidget {
                           child: Text('Chưa có HLV'),
                         ),
                       for (final coach in club.coaches)
-                        ProfileInfoField(
-                          label: coach.name.isEmpty ? 'HLV' : coach.name,
-                          value: coach.email.isEmpty
-                              ? 'Chưa cập nhật'
-                              : coach.email,
-                          actionLabel: 'Đổi',
-                          actionSemantics: 'Đổi huấn luyện viên ${coach.name}',
-                          onAction: () =>
+                        _CoachInfoRow(
+                          coach: coach,
+                          onEdit: () =>
                               _editCoach(context, ref, club, coach),
                         ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 16, 8),
-                        child: OutlinedButton(
-                          onPressed: () => _addCoach(context, ref, club),
-                          child: const Text('Thêm huấn luyện viên'),
+                        padding: const EdgeInsets.all(16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton(
+                            onPressed: () => _addCoach(context, ref, club),
+                            style: OutlinedButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              minimumSize: const Size.fromHeight(48),
+                            ),
+                            child: const Text('Thêm huấn luyện viên'),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -366,14 +375,97 @@ class AdminClubDetailScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      await ref.read(clubRepositoryProvider).deleteClub(club.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã xoá câu lạc bộ')),
-        );
-        _close(context);
+      try {
+        await ref.read(clubRepositoryProvider).deleteClub(club.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Đã xoá câu lạc bộ')),
+          );
+          _close(context);
+        }
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Không xoá được. Vui lòng thử lại.'),
+            ),
+          );
+        }
       }
     }
+  }
+}
+
+class _CoachInfoRow extends StatelessWidget {
+  final ClubCoach coach;
+  final VoidCallback onEdit;
+
+  const _CoachInfoRow({
+    required this.coach,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final name = coach.name.isEmpty ? 'HLV' : coach.name;
+    final email = coach.email.isEmpty ? 'Chưa cập nhật' : coach.email;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 9, 16, 9),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    name,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    email,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: kProfileFieldButtonWidth,
+              height: 48,
+              child: Semantics(
+                container: true,
+                button: true,
+                label: 'Đổi huấn luyện viên ${coach.name}',
+                excludeSemantics: true,
+                onTap: onEdit,
+                child: OutlinedButton(
+                  onPressed: onEdit,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.primary,
+                    side: BorderSide(color: colorScheme.primary),
+                    shape: const StadiumBorder(),
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(kProfileFieldButtonWidth, 48),
+                  ),
+                  child: const Text('Đổi'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

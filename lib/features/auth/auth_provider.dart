@@ -86,9 +86,22 @@ final hasPasswordLoginProvider = Provider<bool>((ref) {
   return user.providerData.any((p) => p.providerId == 'password');
 });
 
+bool _isFormerCoach(Ref ref) {
+  return isFormerCoachProfile(
+    profile: ref.watch(userProfileProvider).valueOrNull,
+    coachClubsReady: ref.watch(coachClubsReadyProvider),
+    coachClubCount: ref.watch(coachClubsProvider).length,
+  );
+}
+
 final currentUserClubIdProvider = Provider<String?>((ref) {
   if (ref.watch(isCoachProvider)) {
     return ref.watch(selectedClubIdProvider);
+  }
+  if (_isFormerCoach(ref)) {
+    final membership = ref.watch(effectiveClubMembershipProvider);
+    if (membership.isActive) return membership.member?.clubId;
+    return null;
   }
   return ref.watch(userProfileProvider).valueOrNull?['clubId'] as String?;
 });
@@ -97,12 +110,24 @@ final currentUserRegionIdProvider = Provider<String?>((ref) {
   if (ref.watch(isCoachProvider)) {
     return ref.watch(selectedCoachClubProvider)?.regionId;
   }
+  if (_isFormerCoach(ref)) {
+    final membership = ref.watch(effectiveClubMembershipProvider);
+    if (membership.isActive) return membership.member?.regionId;
+    return null;
+  }
   return ref.watch(userProfileProvider).valueOrNull?['regionId'] as String?;
 });
 
 final currentUserClubNameProvider = Provider<String?>((ref) {
   if (ref.watch(isCoachProvider)) {
     return ref.watch(selectedCoachClubProvider)?.name;
+  }
+  if (_isFormerCoach(ref)) {
+    final membership = ref.watch(effectiveClubMembershipProvider);
+    if (membership.isActive) {
+      return membership.member?.clubName ?? membership.clubName;
+    }
+    return null;
   }
   return ref.watch(userProfileProvider).valueOrNull?['clubName'] as String?;
 });

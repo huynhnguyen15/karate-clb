@@ -65,6 +65,19 @@ bool coachCanManageClubId({
   return resourceClubId != null && resourceClubId == selectedClubId;
 }
 
+/// Hồ sơ HLV cũ (`users.role == 'coach'`) đã bị gỡ hết CLB.
+/// Không được fallback `clubId` trên hồ sơ thành membership active.
+bool isFormerCoachProfile({
+  required Map<String, dynamic>? profile,
+  required bool coachClubsReady,
+  required int coachClubCount,
+}) {
+  if (profile == null) return false;
+  if (profile['role'] != 'coach') return false;
+  if (!coachClubsReady) return false;
+  return coachClubCount == 0;
+}
+
 /// Hồ sơ tối thiểu khi HLV đã xác minh email đăng nhập lần đầu.
 Map<String, dynamic>? coachBootstrapProfile({
   required bool emailVerified,

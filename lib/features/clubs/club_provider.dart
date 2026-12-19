@@ -79,10 +79,18 @@ final myClubMembershipProvider = StreamProvider<MyClubMembership>((ref) {
 });
 
 /// Membership hiệu lực: bản ghi club-members, hoặc clubId cũ trên users/{uid}.
+/// Hồ sơ HLV cũ đã bị gỡ CLB chỉ tính club-members, không fallback clubId.
 final effectiveClubMembershipProvider = Provider<MyClubMembership>((ref) {
   final streamed = ref.watch(myClubMembershipProvider).valueOrNull;
   if (streamed != null && streamed.hasRecord) return streamed;
   final profile = ref.watch(userProfileProvider).valueOrNull;
+  if (isFormerCoachProfile(
+    profile: profile,
+    coachClubsReady: ref.watch(coachClubsReadyProvider),
+    coachClubCount: ref.watch(coachClubsProvider).length,
+  )) {
+    return streamed ?? MyClubMembership.none;
+  }
   final clubId = profile?['clubId'] as String?;
   if (clubId != null && clubId.isNotEmpty) {
     return MyClubMembership(
@@ -129,31 +137,26 @@ class SelectedClubIdNotifier extends StateNotifier<String?> {
     return '$_kSelectedClubPrefPrefix$id';
   }
 
+  bool _userSelected = false;
+
   Future<void> _load() async {
     final key = _prefKey;
     if (key == null) return;
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+    // Người dùng đã bấm chọn trong lúc đang đọc prefs: giữ lựa chọn đó.
+    if (_userSelected) return;
     state = prefs.getString(key);
   }
 
+  /// Chỉ gọi khi người dùng bấm chọn CLB. Không tự ghi prefs.
   Future<void> select(String clubId) async {
+    _userSelected = true;
     state = clubId;
     final key = _prefKey;
     if (key == null) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(key, clubId);
-  }
-
-  Future<void> ensureValid(List<String> clubIds) async {
-    final next = resolveSelectedClubId(clubIds: clubIds, storedId: state);
-    if (next == null) {
-      if (state != null) state = null;
-      return;
-    }
-    if (state != next) {
-      await select(next);
-    }
   }
 }
 

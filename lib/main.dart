@@ -9,7 +9,6 @@ import 'core/config/firebase_env.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/coach_profile_bootstrap.dart';
-import 'features/clubs/club_provider.dart';
 import 'features/notifications/notification_service.dart';
 
 void main() async {
@@ -35,11 +34,6 @@ class ClbApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(coachProfileBootstrapProvider);
-    ref.listen(coachClubsProvider, (_, clubs) {
-      ref.read(selectedClubIdPrefProvider.notifier).ensureValid(
-            clubs.map((c) => c.id).toList(),
-          );
-    });
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       title: 'CLB Lịch Tập',
