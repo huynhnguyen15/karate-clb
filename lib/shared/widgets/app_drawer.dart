@@ -6,7 +6,8 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/clubs/club_provider.dart';
 import '../../features/groups/group_provider.dart';
 import '../open_library.dart';
-import 'dojo_mark.dart';
+import 'app_page_header.dart';
+import 'app_version_label.dart';
 
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key});
@@ -18,486 +19,521 @@ class AppDrawer extends ConsumerWidget {
     router.go('/logged-out');
   }
 
+  void _go(BuildContext context, String route, {bool push = false}) {
+    if (push) {
+      context.push(route);
+    } else {
+      context.go(route);
+    }
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isGuest = ref.watch(isGuestProvider);
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
     final isMember = ref.watch(isMemberProvider);
-    final profile = ref.watch(userProfileProvider).valueOrNull;
+    final profileAsync = ref.watch(userProfileProvider);
+    final profile = profileAsync.valueOrNull;
     final selectedIds = ref.watch(selectedGroupIdsProvider);
     final membership = ref.watch(effectiveClubMembershipProvider);
     final currentRoute = GoRouterState.of(context).uri.path;
+    final profileLoaded = profileAsync.hasValue;
+    final hasProfile = profile != null;
 
-    // ── Guest sidebar ─────────────────────────────────────────────────────────
-    if (isGuest) {
-      return Drawer(
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _DojoDrawerHeader(
-                title: 'CLB Karate',
-                subtitle: 'Xem lịch và đăng ký thành viên',
-              ),
-              _DrawerItem(
-                icon: Icons.calendar_month,
-                label: 'Lịch tập luyện',
-                selected: currentRoute == '/' ||
-                    currentRoute == '/guest/schedules',
-                onTap: () {
-                  context.go('/');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _DrawerItem(
-                icon: Icons.notifications,
-                label: 'Thông báo',
-                selected: currentRoute == '/announcements',
-                onTap: () {
-                  context.go('/announcements');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
-              _DrawerItem(
-                icon: Icons.login,
-                label: 'Đăng nhập',
-                selected: currentRoute == '/login',
-                onTap: () {
-                  context.push('/login');
-                  Navigator.of(context).pop();
-                },
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final header = _headerForRole(
+      isGuest: isGuest,
+      isAdmin: isAdmin,
+      isCoach: isCoach,
+      isMember: isMember,
+      hasProfile: hasProfile,
+      profileLoaded: profileLoaded,
+      profile: profile,
+      membership: membership,
+      selectedCount: selectedIds.length,
+    );
+    final sections = _sectionsForRole(
+      context: context,
+      ref: ref,
+      isGuest: isGuest,
+      isAdmin: isAdmin,
+      isCoach: isCoach,
+      isMember: isMember,
+      hasProfile: hasProfile,
+      profileLoaded: profileLoaded,
+      membership: membership,
+      currentRoute: currentRoute,
+    );
 
-    // ── Member sidebar ────────────────────────────────────────────────────────
-    if (isMember) {
-      final inClub = membership.isActive;
-      final clubName = membership.clubName ??
-          profile?['clubName'] as String? ??
-          (profile?['fullName'] as String?) ??
-          'Tài khoản';
-      String? statusChip;
-      if (membership.isPending) {
-        statusChip = 'Chờ duyệt';
-      } else if (!inClub) {
-        statusChip = 'Chưa vào CLB';
-      }
-      return Drawer(
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _DojoDrawerHeader(
-                title: inClub ? clubName : (profile?['fullName'] as String? ?? 'Tài khoản'),
-                subtitle: inClub && selectedIds.isNotEmpty
-                    ? '${selectedIds.length} nhóm đã chọn'
-                    : (membership.isPending
-                        ? 'Chờ duyệt: ${membership.clubName ?? 'CLB'}'
-                        : null),
-                statusChip: statusChip,
-              ),
-              _DrawerItem(
-                icon: Icons.calendar_month,
-                label: 'Lịch tập luyện',
-                selected: currentRoute == '/',
-                onTap: () {
-                  context.go('/');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _DrawerItem(
-                icon: Icons.notifications,
-                label: 'Thông báo',
-                selected: currentRoute == '/announcements',
-                onTap: () {
-                  context.go('/announcements');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
-              if (!membership.hasRecord)
-                _DrawerItem(
-                  icon: Icons.how_to_reg,
-                  label: 'Đăng ký vào CLB',
-                  selected: currentRoute == '/club/join',
-                  onTap: () {
-                    context.push('/club/join');
-                    Navigator.of(context).pop();
-                  },
-                ),
-              if (inClub)
-                _DrawerItem(
-                  icon: Icons.group,
-                  label: 'Nhóm của tôi',
-                  selected: currentRoute == '/groups/pick',
-                  onTap: () {
-                    context.push('/groups/pick');
-                    Navigator.of(context).pop();
-                  },
-                ),
-              const Spacer(),
-              const Divider(),
-              _DrawerItem(
-                icon: Icons.logout,
-                label: 'Đăng xuất',
-                selected: false,
-                onTap: () => _logout(context, ref),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // ── Coach sidebar ─────────────────────────────────────────────────────────
-    if (isCoach) {
-      final clubName = profile?['clubName'] as String? ?? 'Câu lạc bộ';
-      return Drawer(
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _DojoDrawerHeader(
-                title: clubName,
-                subtitle: 'Huấn luyện viên',
-              ),
-              _DrawerItem(
-                icon: Icons.calendar_month,
-                label: 'Lịch tập luyện',
-                selected: currentRoute == '/',
-                onTap: () {
-                  context.go('/');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _DrawerItem(
-                icon: Icons.notifications,
-                label: 'Thông báo',
-                selected: currentRoute == '/announcements',
-                onTap: () {
-                  context.go('/announcements');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
-              _DrawerItem(
-                icon: Icons.group_work_outlined,
-                label: 'Quản lý nhóm',
-                selected: currentRoute == '/coach/groups',
-                onTap: () {
-                  context.push('/coach/groups');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _DrawerItem(
-                icon: Icons.people_alt_outlined,
-                label: 'Thành viên CLB',
-                selected: currentRoute == '/coach/members',
-                onTap: () {
-                  context.push('/coach/members');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _DrawerItem(
-                icon: Icons.assignment_ind,
-                label: 'Danh sách đăng ký',
-                selected: currentRoute == '/coach/registrations',
-                onTap: () {
-                  context.push('/coach/registrations');
-                  Navigator.of(context).pop();
-                },
-              ),
-              _DrawerItem(
-                icon: Icons.group,
-                label: 'Nhóm của tôi',
-                selected: currentRoute == '/groups/pick',
-                onTap: () {
-                  context.push('/groups/pick');
-                  Navigator.of(context).pop();
-                },
-              ),
-              const Spacer(),
-              const Divider(),
-              _DrawerItem(
-                icon: Icons.logout,
-                label: 'Đăng xuất',
-                selected: false,
-                onTap: () => _logout(context, ref),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // Authenticated nhưng chưa có hồ sơ / role: không mở menu quản trị.
-    if (!isAdmin) {
-      return Drawer(
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _DojoDrawerHeader(
-                title: 'CLB Karate',
-                subtitle: 'Hoàn tất hồ sơ để tiếp tục',
-              ),
-              _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
-              const Spacer(),
-              const Divider(),
-              _DrawerItem(
-                icon: Icons.logout,
-                label: 'Đăng xuất',
-                selected: false,
-                onTap: () => _logout(context, ref),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // ── Admin sidebar ─────────────────────────────────────────────────────────
     return Drawer(
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _DojoDrawerHeader(
-              title: 'CLB App',
-              subtitle: selectedIds.isNotEmpty
-                  ? '${selectedIds.length} nhóm đã chọn'
-                  : null,
+            AppPageHeader(
+              title: header.title,
+              subtitle: header.subtitle,
+              statusChip: header.statusChip,
+              closeTooltip: 'Đóng menu',
+              onClose: () => Navigator.of(context).pop(),
             ),
-            _DrawerItem(
-              icon: Icons.calendar_month,
-              label: 'Lịch tập luyện',
-              selected: currentRoute == '/',
-              onTap: () {
-                context.go('/');
-                Navigator.of(context).pop();
-              },
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 14, 12, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _LibraryTile(),
+                    ),
+                  ),
+                  for (var s = 0; s < sections.length; s++) ...[
+                    _SectionHeader(title: sections[s].title),
+                    for (var i = 0; i < sections[s].items.length; i++)
+                      _MenuRow(
+                        item: sections[s].items[i],
+                        showDivider: !(s == sections.length - 1 &&
+                            i == sections[s].items.length - 1),
+                      ),
+                  ],
+                ],
+              ),
             ),
-            _DrawerItem(
-              icon: Icons.notifications,
-              label: 'Thông báo',
-              selected: currentRoute == '/announcements',
-              onTap: () {
-                context.go('/announcements');
-                Navigator.of(context).pop();
-              },
-            ),
-            _LibraryDrawerItem(onOpened: () => Navigator.of(context).pop()),
-            _DrawerItem(
-              icon: Icons.how_to_reg,
-              label: 'Đăng ký thành viên',
-              selected: currentRoute == '/register',
-              onTap: () {
-                context.push('/register');
-                Navigator.of(context).pop();
-              },
-            ),
-            const Divider(),
-            _DrawerItem(
-              icon: Icons.group,
-              label: 'Nhóm của tôi',
-              selected: currentRoute == '/groups/pick',
-              onTap: () {
-                context.push('/groups/pick');
-                Navigator.of(context).pop();
-              },
-            ),
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Text('Quản trị',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: Colors.grey)),
-            ),
-            _DrawerItem(
-              icon: Icons.sports_martial_arts,
-              label: 'Quản lý CLB',
-              selected: currentRoute == '/admin/clubs',
-              onTap: () {
-                context.push('/admin/clubs');
-                Navigator.of(context).pop();
-              },
-            ),
-            _DrawerItem(
-              icon: Icons.group_add,
-              label: 'Quản lý nhóm',
-              selected: currentRoute == '/admin/groups',
-              onTap: () {
-                context.push('/admin/groups');
-                Navigator.of(context).pop();
-              },
-            ),
-            _DrawerItem(
-              icon: Icons.people_alt_outlined,
-              label: 'Thành viên CLB',
-              selected: currentRoute == '/admin/club-members',
-              onTap: () {
-                context.push('/admin/club-members');
-                Navigator.of(context).pop();
-              },
-            ),
-            _DrawerItem(
-              icon: Icons.assignment_ind,
-              label: 'Danh sách đăng ký',
-              selected: currentRoute == '/admin/registrations',
-              onTap: () {
-                context.push('/admin/registrations');
-                Navigator.of(context).pop();
-              },
-            ),
-            const Spacer(),
-            const Divider(),
-            _DrawerItem(
-              icon: Icons.logout,
+            const AppVersionLabel(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  _DrawerHeaderData _headerForRole({
+    required bool isGuest,
+    required bool isAdmin,
+    required bool isCoach,
+    required bool isMember,
+    required bool hasProfile,
+    required bool profileLoaded,
+    required Map<String, dynamic>? profile,
+    required MyClubMembership membership,
+    required int selectedCount,
+  }) {
+    if (isGuest) {
+      return const _DrawerHeaderData(
+        title: 'KaFINIT',
+        subtitle: 'Xem lịch và thông báo',
+      );
+    }
+    if (!profileLoaded) {
+      return const _DrawerHeaderData(title: 'KaFINIT');
+    }
+    if (!hasProfile) {
+      return const _DrawerHeaderData(
+        title: 'KaFINIT',
+        subtitle: 'Hoàn tất hồ sơ để tiếp tục',
+      );
+    }
+    if (isAdmin) {
+      final groups = selectedCount > 0 ? ' · $selectedCount nhóm đã chọn' : '';
+      return _DrawerHeaderData(
+        title: 'KaFINIT',
+        subtitle: 'Quản trị viên$groups',
+      );
+    }
+    if (isCoach) {
+      return _DrawerHeaderData(
+        title: _clubTitle(profile?['clubName'] as String?),
+        subtitle: 'Huấn luyện viên',
+      );
+    }
+    if (isMember) {
+      if (membership.isPending) {
+        return _DrawerHeaderData(
+          title: 'KaFINIT',
+          statusChip: 'Chờ duyệt: ${membership.clubName ?? 'CLB'}',
+        );
+      }
+      if (!membership.isActive) {
+        return const _DrawerHeaderData(
+          title: 'KaFINIT',
+          statusChip: 'Chưa vào CLB',
+        );
+      }
+      final clubName = membership.clubName ?? profile?['clubName'] as String?;
+      return _DrawerHeaderData(
+        title: _clubTitle(clubName),
+        subtitle: '$selectedCount nhóm đã chọn',
+      );
+    }
+    return const _DrawerHeaderData(title: 'KaFINIT');
+  }
+
+  String _clubTitle(String? clubName) {
+    final name = clubName?.trim() ?? '';
+    return name.isEmpty ? 'KaFINIT' : name;
+  }
+
+  List<_MenuSection> _sectionsForRole({
+    required BuildContext context,
+    required WidgetRef ref,
+    required bool isGuest,
+    required bool isAdmin,
+    required bool isCoach,
+    required bool isMember,
+    required bool hasProfile,
+    required bool profileLoaded,
+    required MyClubMembership membership,
+    required String currentRoute,
+  }) {
+    if (!isGuest && !profileLoaded) {
+      return const [];
+    }
+
+    if (!isGuest && !hasProfile) {
+      return [
+        _MenuSection(
+          title: 'Tài khoản',
+          items: [
+            _MenuItemData(
               label: 'Đăng xuất',
-              selected: false,
+              isLogout: true,
               onTap: () => _logout(context, ref),
             ),
           ],
+        ),
+      ];
+    }
+
+    final chung = _MenuSection(
+      title: 'Chung',
+      items: [
+        _MenuItemData(
+          label: 'Lịch tập luyện',
+          selected: currentRoute == '/' || currentRoute == '/guest/schedules',
+          onTap: () => _go(context, '/'),
+        ),
+        _MenuItemData(
+          label: 'Thông báo',
+          selected: currentRoute == '/announcements',
+          onTap: () => _go(context, '/announcements'),
+        ),
+      ],
+    );
+
+    if (isGuest) {
+      return [
+        chung,
+        _MenuSection(
+          title: 'Tài khoản',
+          items: [
+            _MenuItemData(
+              label: 'Đăng nhập / Đăng ký',
+              selected: currentRoute == '/login' || currentRoute == '/signup',
+              onTap: () => _go(context, '/login', push: true),
+            ),
+          ],
+        ),
+      ];
+    }
+
+    final account = _MenuSection(
+      title: 'Tài khoản',
+      items: [
+        _MenuItemData(
+          label: 'Thông tin cá nhân',
+          selected: currentRoute == '/profile',
+          onTap: () => _go(context, '/profile', push: true),
+        ),
+        _MenuItemData(
+          label: 'Đăng xuất',
+          isLogout: true,
+          onTap: () => _logout(context, ref),
+        ),
+      ],
+    );
+
+    if (isMember) {
+      final clubItems = <_MenuItemData>[
+        if (!membership.hasRecord)
+          _MenuItemData(
+            label: 'Đăng ký vào CLB',
+            selected: currentRoute == '/club/join',
+            onTap: () => _go(context, '/club/join', push: true),
+          ),
+        if (membership.isActive)
+          _MenuItemData(
+            label: 'Nhóm của tôi',
+            selected: currentRoute == '/groups/pick',
+            onTap: () => _go(context, '/groups/pick', push: true),
+          ),
+      ];
+      return [
+        chung,
+        if (clubItems.isNotEmpty)
+          _MenuSection(title: 'Câu lạc bộ', items: clubItems),
+        account,
+      ];
+    }
+
+    if (isCoach) {
+      return [
+        chung,
+        _MenuSection(
+          title: 'Câu lạc bộ',
+          items: [
+            _MenuItemData(
+              label: 'Nhóm của tôi',
+              selected: currentRoute == '/groups/pick',
+              onTap: () => _go(context, '/groups/pick', push: true),
+            ),
+          ],
+        ),
+        _MenuSection(
+          title: 'Quản lý',
+          items: [
+            _MenuItemData(
+              label: 'Quản lý nhóm',
+              selected: currentRoute == '/coach/groups',
+              onTap: () => _go(context, '/coach/groups', push: true),
+            ),
+            _MenuItemData(
+              label: 'Thành viên CLB',
+              selected: currentRoute == '/coach/members',
+              onTap: () => _go(context, '/coach/members', push: true),
+            ),
+            _MenuItemData(
+              label: 'Danh sách đăng ký',
+              selected: currentRoute == '/coach/registrations',
+              onTap: () => _go(context, '/coach/registrations', push: true),
+            ),
+          ],
+        ),
+        account,
+      ];
+    }
+
+    // Admin
+    return [
+      chung,
+      _MenuSection(
+        title: 'Câu lạc bộ',
+        items: [
+          _MenuItemData(
+            label: 'Đăng ký thành viên',
+            selected: currentRoute == '/register',
+            onTap: () => _go(context, '/register', push: true),
+          ),
+          _MenuItemData(
+            label: 'Nhóm của tôi',
+            selected: currentRoute == '/groups/pick',
+            onTap: () => _go(context, '/groups/pick', push: true),
+          ),
+        ],
+      ),
+      _MenuSection(
+        title: 'Quản trị',
+        items: [
+          _MenuItemData(
+            label: 'Quản lý CLB',
+            selected: currentRoute == '/admin/clubs',
+            onTap: () => _go(context, '/admin/clubs', push: true),
+          ),
+          _MenuItemData(
+            label: 'Quản lý nhóm',
+            selected: currentRoute == '/admin/groups',
+            onTap: () => _go(context, '/admin/groups', push: true),
+          ),
+          _MenuItemData(
+            label: 'Thành viên CLB',
+            selected: currentRoute == '/admin/club-members',
+            onTap: () => _go(context, '/admin/club-members', push: true),
+          ),
+          _MenuItemData(
+            label: 'Danh sách đăng ký',
+            selected: currentRoute == '/admin/registrations',
+            onTap: () => _go(context, '/admin/registrations', push: true),
+          ),
+        ],
+      ),
+      account,
+    ];
+  }
+}
+
+class _DrawerHeaderData {
+  final String title;
+  final String? subtitle;
+  final String? statusChip;
+
+  const _DrawerHeaderData({
+    required this.title,
+    this.subtitle,
+    this.statusChip,
+  });
+}
+
+class _MenuSection {
+  final String title;
+  final List<_MenuItemData> items;
+  const _MenuSection({required this.title, required this.items});
+}
+
+class _MenuItemData {
+  final String label;
+  final bool selected;
+  final bool isLogout;
+  final VoidCallback onTap;
+
+  const _MenuItemData({
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.isLogout = false,
+  });
+}
+
+class _LibraryTile extends StatelessWidget {
+  const _LibraryTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Thư Viện Nhỏ Việt Nhật',
+      child: Material(
+        color: colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () {
+            Navigator.of(context).pop();
+            openThuVienNho();
+          },
+          child: SizedBox(
+            width: 92,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 9, 4, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/images/thu_vien_nho.png',
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Icon(
+                        Icons.menu_book_outlined,
+                        size: 48,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Thư viện\nViệt Nhật',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          height: 1.25,
+                          color: colorScheme.onSurface,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _LibraryDrawerItem extends StatelessWidget {
-  final VoidCallback onOpened;
-  const _LibraryDrawerItem({required this.onOpened});
-
-  @override
-  Widget build(BuildContext context) {
-    return _DrawerItem(
-      icon: Icons.menu_book_outlined,
-      label: 'Thư Viện Nhỏ Việt Nhật',
-      selected: false,
-      onTap: () {
-        onOpened();
-        openThuVienNho();
-      },
-    );
-  }
-}
-
-class _DrawerItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _DrawerItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon,
-          color: selected
-              ? Theme.of(context).colorScheme.primary
-              : null),
-      title: Text(label,
-          style: TextStyle(
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : null,
-          )),
-      selected: selected,
-      onTap: onTap,
-    );
-  }
-}
-
-class _DojoDrawerHeader extends StatelessWidget {
+class _SectionHeader extends StatelessWidget {
   final String title;
-  final String? subtitle;
-  final String? statusChip;
+  const _SectionHeader({required this.title});
 
-  const _DojoDrawerHeader({
-    required this.title,
-    this.subtitle,
-    this.statusChip,
-  });
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 5),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest,
+        border: Border(
+          bottom: BorderSide(color: colorScheme.outlineVariant),
+        ),
+      ),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  final _MenuItemData item;
+  final bool showDivider;
+
+  const _MenuRow({required this.item, required this.showDivider});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DrawerHeader(
-      margin: EdgeInsets.zero,
-      padding: EdgeInsets.zero,
-      decoration: BoxDecoration(color: theme.colorScheme.primary),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                const ExcludeSemantics(
-                  child: Icon(Icons.sports_martial_arts,
-                      size: 36, color: Colors.white),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  style: theme.textTheme.titleLarge
-                      ?.copyWith(color: Colors.white),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: Colors.white70),
-                  ),
-                if (statusChip != null) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.5)),
-                    ),
-                    child: Text(
-                      statusChip!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+    final colorScheme = theme.colorScheme;
+    final color = item.isLogout
+        ? colorScheme.error
+        : (item.selected ? colorScheme.primary : colorScheme.onSurface);
+
+    return Material(
+      color: item.selected
+          ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+          : colorScheme.surface,
+      child: InkWell(
+        onTap: item.onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            border: showDivider
+                ? Border(
+                    bottom: BorderSide(color: colorScheme.outlineVariant),
+                  )
+                : null,
           ),
-          const Positioned(
-            left: 16,
-            right: 16,
-            bottom: 10,
-            height: 12,
-            child: ObiStripe(),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: color,
+                    fontWeight:
+                        item.selected ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+              ),
+              if (!item.isLogout)
+                Icon(
+                  Icons.chevron_right,
+                  color: item.selected
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
