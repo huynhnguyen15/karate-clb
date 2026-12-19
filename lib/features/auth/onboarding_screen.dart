@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../clubs/club_provider.dart';
 import '../guest/guest_user_model.dart';
 import '../guest/guest_user_repository.dart';
+import '../../shared/firestore_error.dart';
 import '../../shared/widgets/dojo_mark.dart';
 import 'account_profile_form.dart';
 import 'auth_provider.dart';
@@ -133,7 +134,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         context.go('/');
       }
     } catch (e) {
-      _showError('Lỗi: $e');
+      _showError(friendlyFirestoreError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

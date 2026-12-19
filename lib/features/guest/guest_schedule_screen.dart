@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import 'guest_schedule_model.dart';
 import 'guest_schedule_provider.dart';
 
@@ -135,19 +136,7 @@ class _GuestScheduleScreenState extends ConsumerState<GuestScheduleScreen> {
             child: schedulesAsync.when(
               loading: () =>
                   const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline,
-                        size: 48, color: Colors.red),
-                    const SizedBox(height: 12),
-                    Text('Lỗi: $e',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.red)),
-                  ],
-                ),
-              ),
+              error: (e, _) => StreamErrorView(error: e),
               data: (_) => filtered.isEmpty
                   ? const _EmptyState()
                   : _ScheduleList(filtered),

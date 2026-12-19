@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../clubs/chiho_constants.dart';
 import '../clubs/club_member_model.dart';
 import '../clubs/club_provider.dart';
@@ -109,22 +110,7 @@ class _AdminRegistrationScreenState
           Expanded(
             child: allMembersAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.error_outline,
-                          size: 48, color: Colors.red),
-                      const SizedBox(height: 12),
-                      Text('Lỗi tải dữ liệu:\n$e',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.red)),
-                    ],
-                  ),
-                ),
-              ),
+              error: (e, _) => StreamErrorView(error: e),
               data: (_) => filtered.isEmpty
                   ? const Center(
                       child: Text('Không có đăng ký nào đang chờ duyệt'))

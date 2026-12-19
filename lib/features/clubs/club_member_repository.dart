@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../shared/firestore_error.dart';
 import 'club_member_model.dart';
 
 class ClubMemberRepository {
@@ -14,6 +16,10 @@ class ClubMemberRepository {
     final trimmed = email.trim();
     if (trimmed.isEmpty) return null;
 
+    // Rules chỉ cho đọc theo memberEmail khi email đã xác minh.
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.emailVerified != true) return null;
+
     Future<ClubMemberModel?> query(String value) async {
       final snap = await _collection
           .where('memberEmail', isEqualTo: value)
@@ -23,11 +29,16 @@ class ClubMemberRepository {
       return ClubMemberModel.fromFirestore(snap.docs.first);
     }
 
-    final exact = await query(trimmed);
-    if (exact != null) return exact;
-    final lower = trimmed.toLowerCase();
-    if (lower != trimmed) return query(lower);
-    return null;
+    try {
+      final exact = await query(trimmed);
+      if (exact != null) return exact;
+      final lower = trimmed.toLowerCase();
+      if (lower != trimmed) return query(lower);
+      return null;
+    } on FirebaseException catch (e) {
+      if (isPermissionDenied(e)) return null;
+      rethrow;
+    }
   }
 
   Future<ClubMemberModel?> findByUserId(String userId) async {
@@ -80,15 +91,16 @@ class ClubMemberRepository {
   }
 
   /// Duyệt thành viên: active trên club-members và ghi CLB vào users/{userId}.
+  /// HLV chỉ được update đúng 4 trường CLB; không đọc users.
   Future<void> approveMember(ClubMemberModel member) async {
     await updateMemberStatus(member.id, 'active');
     if (member.userId.isEmpty) return;
-    await FirebaseFirestore.instance.collection('users').doc(member.userId).set({
+    await FirebaseFirestore.instance.collection('users').doc(member.userId).update({
       'clubId': member.clubId,
       'clubName': member.clubName,
       'regionId': member.regionId,
       'regionName': member.regionName,
-    }, SetOptions(merge: true));
+    });
   }
 
   Future<void> deleteMember(String id) async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
 import '../clubs/coach_access.dart';
 import '../groups/group_provider.dart';
@@ -156,7 +157,7 @@ class _AnnouncementFormScreenState
               const SizedBox(height: 12),
               groupsAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (e, _) => Text('Lỗi: $e'),
+                error: (e, _) => StreamErrorView(error: e),
                 data: (groups) {
                   final visibleGroups = isCoach
                       ? groups.where((g) => g.clubId == coachClubId).toList()

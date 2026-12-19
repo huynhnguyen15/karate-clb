@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,8 +27,37 @@ final clubMemberRepositoryProvider = Provider<ClubMemberRepository>((ref) {
   return ClubMemberRepository();
 });
 
+/// Toàn bộ club-members. Chỉ admin được list không lọc clubId.
 final allClubMembersStreamProvider = StreamProvider<List<ClubMemberModel>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return Stream.value(const <ClubMemberModel>[]);
+  final profileAsync = ref.watch(userProfileProvider);
+  if (!profileAsync.hasValue) {
+    final controller = StreamController<List<ClubMemberModel>>();
+    ref.onDispose(controller.close);
+    return controller.stream;
+  }
+  if (profileAsync.valueOrNull?['role'] != 'admin') {
+    return Stream.value(const <ClubMemberModel>[]);
+  }
   return ref.watch(clubMemberRepositoryProvider).allMembersStream();
+});
+
+/// club-members của một CLB. HLV dùng query `where clubId ==`.
+final clubMembersStreamProvider =
+    StreamProvider.family<List<ClubMemberModel>, String>((ref, clubId) {
+  if (clubId.isEmpty) return Stream.value(const <ClubMemberModel>[]);
+  if (!ref.watch(roleReadyProvider)) {
+    final controller = StreamController<List<ClubMemberModel>>();
+    ref.onDispose(controller.close);
+    return controller.stream;
+  }
+  final isAdmin = ref.watch(isAdminProvider);
+  final isCoach = ref.watch(isCoachProvider);
+  if (!isAdmin && !isCoach) {
+    return Stream.value(const <ClubMemberModel>[]);
+  }
+  return ref.watch(clubMemberRepositoryProvider).membersStream(clubId);
 });
 
 enum ClubMembershipStatus { none, pending, active }

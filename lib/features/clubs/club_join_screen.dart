@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/firestore_error.dart';
 import '../../shared/widgets/app_drawer.dart';
 import '../auth/account_profile_form.dart';
 import '../auth/auth_provider.dart';
@@ -90,7 +91,7 @@ class _ClubJoinScreenState extends ConsumerState<ClubJoinScreen> {
         context.go('/');
       }
     } catch (e) {
-      _showError('Lỗi: $e');
+      _showError(friendlyFirestoreError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

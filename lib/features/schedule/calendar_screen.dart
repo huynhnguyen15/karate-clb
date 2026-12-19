@@ -15,6 +15,7 @@ import '../../shared/linked_notes.dart';
 import '../../shared/open_library.dart';
 import '../../shared/widgets/app_drawer.dart';
 import '../../shared/widgets/loading_widget.dart';
+import '../../shared/widgets/stream_error_view.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -59,7 +60,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       drawer: const AppDrawer(),
       body: sessionsAsync.when(
         loading: () => const LoadingWidget(),
-        error: (e, _) => Center(child: Text('Lỗi: $e')),
+        error: (e, _) => StreamErrorView(error: e),
         data: (_) => LayoutBuilder(
           builder: (context, constraints) {
             const headerHeight = 78.0;

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/app_page_header.dart';
 import '../../shared/widgets/profile_edit.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import 'chiho_constants.dart';
 import 'club_provider.dart';
 
@@ -71,7 +72,7 @@ class AdminClubScreen extends ConsumerWidget {
               child: clubsAsync.when(
                 loading: () =>
                     const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Lỗi: $e')),
+                error: (e, _) => StreamErrorView(error: e),
                 data: (clubs) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

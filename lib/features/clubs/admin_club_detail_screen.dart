@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/app_page_header.dart';
 import '../../shared/widgets/profile_edit.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/account_profile_validators.dart';
 import 'chiho_constants.dart';
 import 'club_model.dart';
@@ -58,7 +59,7 @@ class AdminClubDetailScreen extends ConsumerWidget {
               child: clubAsync.when(
                 loading: () =>
                     const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Lỗi: $e')),
+                error: (e, _) => StreamErrorView(error: e),
                 data: (club) {
                   if (club == null) {
                     return const Center(child: Text('Không tìm thấy câu lạc bộ'));

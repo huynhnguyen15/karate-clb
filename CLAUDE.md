@@ -185,8 +185,8 @@ Bật khi `AppConfig.enableGoogleSignIn` (`ENABLE_GOOGLE_SIGN_IN=true` và `APP_
 
 3. **Admin/HLV duyệt** tại `/admin/registrations` hoặc `/coach/registrations`:
    - Filter: Khu vực (từ `kChihoList`) + Câu lạc bộ (từ `clubsStreamProvider`, lọc theo khu vực)
-   - Data source: `allClubMembersStreamProvider` (collection `club-members`) — **không** phải collection `registrations`
-   - Approve: `club-members.status=active` và ghi `clubId/clubName/regionId/regionName` vào `users/{userId}` | Reject: `deleteMember(id)`
+   - Data source admin: `allClubMembersStreamProvider`. HLV: `clubMembersStreamProvider(clubId)` với `where clubId == CLB đang chọn`. Collection `club-members` — **không** phải `registrations`
+   - Approve: `club-members.status=active` và `update` `clubId/clubName/regionId/regionName` vào `users/{userId}` (HLV không đọc users) | Reject: `deleteMember(id)`
    - Mỗi card hiển thị: tên, email, badge CLB (primary color), badge khu vực (orange), ngày đăng ký
 
 Thành viên cũ đã có `clubId` + `club-members` active giữ nguyên.
@@ -229,15 +229,20 @@ Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ 
 
 **Prod Project ID:** `clb-app-334c2` | **Dev Project ID:** `kafinit-dev` | Config: `lib/core/config/firebase_env.dart` (`lib/firebase_options_dev.dart`, `lib/firebase_options_prod.dart`) | Rules: `firestore.rules` | `.firebaserc` aliases: `dev`, `prod` (default `prod`)
 
+Rules mặc định **cấm**. `myEmail()` chỉ có giá trị khi `email_verified == true`. `isCoachOf(clubId)`: `coachEmails` chứa `myEmail()` hoặc CLB cũ `coachUid == uid`.
+
 | Collection | Đọc | Ghi |
 |---|---|---|
-| `sessions` | Public | Authenticated |
-| `groups` | Public | Authenticated |
-| `announcements` | Public | Authenticated |
-| `clubs` | Public | Authenticated. Document: `coaches[{email,name}]`, `coachEmails[]`; trường cũ `coachEmail`/`coachName`/`coachUid` chỉ đọc |
-| `users` | Authenticated | Create: chính chủ; Update: auth. Hồ sơ HLV mới: role `member_user` |
-| `club-members` | Authenticated | Create: public, Update/Delete: auth |
-| `registrations` | Authenticated | Create: public, Update/Delete: auth | ⚠️ Legacy — không còn dùng cho luồng đăng ký mới |
+| `sessions` | Public | Admin; hoặc HLV của `clubId` trên document cũ **và** mới. Không có `clubId`: chỉ admin |
+| `groups` | Public | Như `sessions`. Thành viên chỉ được tự xoá uid của mình khỏi `memberIds` |
+| `announcements` | Public | Như `sessions` |
+| `clubs` | Public | Admin. Document: `coaches[{email,name}]`, `coachEmails[]`; trường cũ `coachEmail`/`coachName`/`coachUid` chỉ đọc |
+| `users` | Chính mình, admin | Create: chính mình, `role=member_user`, không có clubId/clubName/regionId/regionName. Update: chính mình không đổi role/email/CLB/createdAt; admin mọi trường; HLV chỉ 4 trường CLB khi duyệt vào CLB mình đứng. Delete: chính mình, admin |
+| `club-members` | Chính mình (`userId` hoặc `memberEmail==myEmail()`), admin, HLV của `clubId` | Create: đã đăng nhập, `userId==uid`, `status=pending`. Update: admin; HLV của clubId (không đổi clubId/userId); chính mình chỉ `memberName`. Delete: admin, HLV của clubId, chính mình |
+| `registrations` | Admin | Create: public. Update/Delete: admin. ⚠️ Legacy |
+| `fund_members`, `fund_expenses` | Admin | Admin |
+
+List query phải tự thoả rules (Firestore không lọc hộ). Admin: `club-members` `orderBy joinedAt`; `users`/`club-members` `where clubId`. HLV: `club-members` `where clubId == CLB đang chọn` (`membersStream` / `clubMembersStreamProvider`). Thành viên: `where userId == uid`; `findByEmail` chỉ khi email đã xác minh.
 
 **Cloud Functions** (`functions/index.js`):
 - `notifyOnSessionChange` — FCM tới topic `schedule_updates` khi session thay đổi

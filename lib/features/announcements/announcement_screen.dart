@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
 import '../clubs/coach_access.dart';
 import 'announcement_model.dart';
@@ -18,15 +19,15 @@ class AnnouncementScreen extends ConsumerWidget {
     final isCoach = ref.watch(isCoachProvider);
     final canManage = isAdmin || isCoach;
     final announcements = ref.watch(filteredAnnouncementsProvider);
-    final isLoading =
-        ref.watch(announcementsStreamProvider).isLoading;
+    final announcementsAsync = ref.watch(announcementsStreamProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Thông báo')),
       drawer: const AppDrawer(),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : announcements.isEmpty
+      body: announcementsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => StreamErrorView(error: e),
+        data: (_) => announcements.isEmpty
               ? const Center(child: Text('Không có thông báo nào'))
               : ListView.builder(
                   padding: const EdgeInsets.all(12),
@@ -34,6 +35,7 @@ class AnnouncementScreen extends ConsumerWidget {
                   itemBuilder: (context, i) =>
                       _AnnouncementCard(announcement: announcements[i]),
                 ),
+      ),
       floatingActionButton: canManage
           ? FloatingActionButton(
               onPressed: () => context.push('/announcements/new'),

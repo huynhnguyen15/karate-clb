@@ -60,7 +60,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (loc == '/logged-out') return null;
 
       final profileAsync = ref.read(userProfileProvider);
-      // Profile đang load: chưa redirect onboarding hay home.
+      // Profile đang load hoặc lỗi (phiên cũ / permission-denied): giữ route.
+      if (profileAsync.hasError) return null;
       if (!profileAsync.hasValue) return null;
 
       final hasProfile = profileAsync.valueOrNull != null;

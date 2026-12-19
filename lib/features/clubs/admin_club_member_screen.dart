@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import 'chiho_constants.dart';
 import 'club_provider.dart';
 
@@ -120,7 +121,9 @@ class _AdminClubMemberScreenState
                       ],
                     ),
                   )
-                : allMembersAsync.isLoading
+                : allMembersAsync.hasError
+                    ? StreamErrorView(error: allMembersAsync.error!)
+                    : allMembersAsync.isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : filteredMembers.isEmpty
                         ? Center(

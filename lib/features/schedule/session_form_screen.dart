@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
 import '../clubs/coach_access.dart';
 import '../groups/group_provider.dart';
@@ -401,7 +402,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
               const SizedBox(height: 8),
               ref.watch(groupsStreamProvider).when(
                 loading: () => const CircularProgressIndicator(),
-                error: (e, _) => Text('Lỗi: $e'),
+                error: (e, _) => StreamErrorView(error: e),
                 data: (groups) {
                   final visibleGroups = isCoach
                       ? groups.where((g) => g.clubId == coachClubId).toList()

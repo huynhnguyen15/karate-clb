@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_page_header.dart';
 import '../../shared/widgets/profile_edit.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
 import '../guest/guest_user_model.dart';
@@ -53,7 +54,7 @@ class ProfileScreen extends ConsumerWidget {
               child: profileAsync.when(
                 loading: () =>
                     const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Lỗi: $e')),
+                error: (e, _) => StreamErrorView(error: e),
                 data: (profile) {
                   if (profile == null) {
                     return const Center(child: Text('Chưa có hồ sơ'));

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/club_member_model.dart';
 import '../clubs/club_provider.dart';
 import '../clubs/coach_access.dart';
 import '../groups/group_model.dart';
@@ -28,51 +30,53 @@ class CoachGroupScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Nhóm của câu lạc bộ')),
-      body: groupsAsync.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : groups.isEmpty
-              ? const Center(child: Text('Chưa có nhóm nào'))
-              : ListView.builder(
-                  itemCount: groups.length,
-                  itemBuilder: (context, i) {
-                    final group = groups[i];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: group.color,
-                        child: Text(group.name[0].toUpperCase(),
-                            style: TextStyle(
-                                color: group.textColor,
-                                fontWeight: FontWeight.bold)),
-                      ),
-                      title: Text(group.name),
-                      subtitle: Text('${group.memberIds.length} thành viên',
+      body: groupsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => StreamErrorView(error: e),
+        data: (_) => groups.isEmpty
+            ? const Center(child: Text('Chưa có nhóm nào'))
+            : ListView.builder(
+                itemCount: groups.length,
+                itemBuilder: (context, i) {
+                  final group = groups[i];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: group.color,
+                      child: Text(group.name[0].toUpperCase(),
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade600)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.people_outline),
-                            tooltip: 'Quản lý thành viên',
-                            onPressed: () => _showMembersSheet(
-                                context, group.id, group.name, group.color),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () =>
-                                _showForm(context, ref, group, clubId),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline,
-                                color: Colors.red),
-                            onPressed: () =>
-                                _confirmDelete(context, ref, group),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                              color: group.textColor,
+                              fontWeight: FontWeight.bold)),
+                    ),
+                    title: Text(group.name),
+                    subtitle: Text('${group.memberIds.length} thành viên',
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade600)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.people_outline),
+                          tooltip: 'Quản lý thành viên',
+                          onPressed: () => _showMembersSheet(
+                              context, group.id, group.name, group.color),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () =>
+                              _showForm(context, ref, group, clubId),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline,
+                              color: Colors.red),
+                          onPressed: () =>
+                              _confirmDelete(context, ref, group),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showForm(context, ref, null, clubId),
         child: const Icon(Icons.add),
@@ -298,19 +302,17 @@ class _CoachGroupMembersSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final clubId = ref.watch(currentUserClubIdProvider);
+    final clubId = ref.watch(currentUserClubIdProvider) ?? '';
     final groupsAsync = ref.watch(groupsStreamProvider);
-    final allMembersAsync = ref.watch(allClubMembersStreamProvider);
+    final membersAsync = clubId.isEmpty
+        ? const AsyncValue<List<ClubMemberModel>>.data([])
+        : ref.watch(clubMembersStreamProvider(clubId));
 
     final group =
         groupsAsync.valueOrNull?.where((g) => g.id == groupId).firstOrNull;
     final memberIds = group?.memberIds ?? [];
 
-    // Only show members from coach's club
-    final clubMembers = allMembersAsync.valueOrNull
-            ?.where((m) => m.clubId == clubId)
-            .toList() ??
-        [];
+    final clubMembers = membersAsync.valueOrNull ?? [];
 
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
@@ -367,9 +369,10 @@ class _CoachGroupMembersSheet extends ConsumerWidget {
           ),
           const Divider(height: 1),
           Expanded(
-            child: allMembersAsync.isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : clubMembers.isEmpty
+            child: membersAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => StreamErrorView(error: e),
+              data: (_) => clubMembers.isEmpty
                     ? Center(
                         child: Text('Câu lạc bộ chưa có thành viên nào',
                             style:
@@ -416,6 +419,7 @@ class _CoachGroupMembersSheet extends ConsumerWidget {
                           );
                         },
                       ),
+            ),
           ),
         ],
       ),
