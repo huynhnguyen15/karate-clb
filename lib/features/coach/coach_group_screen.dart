@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_provider.dart';
 import '../clubs/club_provider.dart';
+import '../clubs/coach_access.dart';
 import '../groups/group_model.dart';
 import '../groups/group_provider.dart';
 
@@ -124,6 +125,20 @@ class CoachGroupScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
+      final allowed = coachCanManageClubId(
+        isAdmin: ref.read(isAdminProvider),
+        isCoach: ref.read(isCoachProvider),
+        selectedClubId: ref.read(currentUserClubIdProvider),
+        resourceClubId: group.clubId,
+      );
+      if (!allowed) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Không có quyền xoá nhóm của CLB khác')),
+          );
+        }
+        return;
+      }
       await ref.read(groupRepositoryProvider).deleteGroup(group.id);
     }
   }
@@ -163,6 +178,15 @@ class _CoachGroupFormSheetState extends ConsumerState<_CoachGroupFormSheet> {
     final repo = ref.read(groupRepositoryProvider);
     try {
       if (widget.group != null) {
+        final allowed = coachCanManageClubId(
+          isAdmin: ref.read(isAdminProvider),
+          isCoach: ref.read(isCoachProvider),
+          selectedClubId: ref.read(currentUserClubIdProvider),
+          resourceClubId: widget.group!.clubId,
+        );
+        if (!allowed) {
+          throw StateError('Không có quyền sửa nhóm của CLB khác');
+        }
         await repo.updateGroup(GroupModel(
           id: widget.group!.id,
           name: _nameCtrl.text.trim(),
@@ -181,6 +205,12 @@ class _CoachGroupFormSheetState extends ConsumerState<_CoachGroupFormSheet> {
         ));
       }
       if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

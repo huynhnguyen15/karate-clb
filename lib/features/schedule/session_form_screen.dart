@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../auth/auth_provider.dart';
+import '../clubs/coach_access.dart';
 import '../groups/group_provider.dart';
 import 'schedule_provider.dart';
 import 'session_model.dart';
@@ -128,6 +129,20 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
 
       final coachClubId = ref.read(currentUserClubIdProvider);
       final coachRegionId = ref.read(currentUserRegionIdProvider);
+      final isCoach = ref.read(isCoachProvider);
+      final isAdmin = ref.read(isAdminProvider);
+
+      if (isCoach &&
+          _isEditing &&
+          !coachCanManageClubId(
+            isAdmin: isAdmin,
+            isCoach: isCoach,
+            selectedClubId: coachClubId,
+            resourceClubId: widget.session!.clubId,
+          ) &&
+          widget.session!.clubId != null) {
+        throw StateError('Không có quyền sửa buổi tập của CLB khác');
+      }
 
       if (_isEditing) {
         final updated = widget.session!.copyWith(
@@ -156,12 +171,16 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
           clubName: _clubNameCtrl.text.trim(),
           clubColorValue: _selectedColor.toARGB32(),
           groupIds: groupIds,
-          clubId: widget.copying
-              ? widget.session?.clubId ?? coachClubId
-              : coachClubId,
-          regionId: widget.copying
-              ? widget.session?.regionId ?? coachRegionId
-              : coachRegionId,
+          clubId: isCoach
+              ? coachClubId
+              : (widget.copying
+                  ? widget.session?.clubId ?? coachClubId
+                  : coachClubId),
+          regionId: isCoach
+              ? coachRegionId
+              : (widget.copying
+                  ? widget.session?.regionId ?? coachRegionId
+                  : coachRegionId),
           createdAt: now,
           updatedAt: now,
         );
@@ -182,17 +201,18 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
   @override
   Widget build(BuildContext context) {
     final isCoach = ref.watch(isCoachProvider);
-    final profile = ref.watch(userProfileProvider).valueOrNull;
     final coachClubId = ref.watch(currentUserClubIdProvider);
+    final coachClubName = ref.watch(currentUserClubNameProvider);
 
     // Pre-fill club name for coach when creating a new session
-    if (isCoach && !_isEditing && _clubNameCtrl.text.isEmpty) {
-      final coachClubName = profile?['clubName'] as String?;
-      if (coachClubName != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _clubNameCtrl.text = coachClubName);
-        });
-      }
+    if (isCoach &&
+        !_isEditing &&
+        coachClubName != null &&
+        coachClubName.isNotEmpty &&
+        _clubNameCtrl.text != coachClubName) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _clubNameCtrl.text = coachClubName);
+      });
     }
 
     return Scaffold(

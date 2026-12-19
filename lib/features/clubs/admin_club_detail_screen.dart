@@ -1,0 +1,645 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../shared/widgets/app_page_header.dart';
+import '../../shared/widgets/profile_edit.dart';
+import '../auth/account_profile_validators.dart';
+import 'chiho_constants.dart';
+import 'club_model.dart';
+import 'club_provider.dart';
+import 'club_repository.dart';
+
+const kLegacyCoachVerifyNote =
+    'HLV cần đăng nhập bằng Google hoặc xác minh email để giữ quyền';
+
+class AdminClubDetailScreen extends ConsumerWidget {
+  final String clubId;
+  const AdminClubDetailScreen({super.key, required this.clubId});
+
+  void _close(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/admin/clubs');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final clubAsync = ref.watch(clubByIdProvider(clubId));
+    final members = ref.watch(allClubMembersStreamProvider).valueOrNull ?? [];
+    final memberCount =
+        members.where((m) => m.clubId == clubId).length;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            clubAsync.when(
+              loading: () => AppPageHeader(
+                title: 'Câu lạc bộ',
+                closeTooltip: 'Đóng',
+                onClose: () => _close(context),
+              ),
+              error: (e, _) => AppPageHeader(
+                title: 'Câu lạc bộ',
+                closeTooltip: 'Đóng',
+                onClose: () => _close(context),
+              ),
+              data: (club) => AppPageHeader(
+                title: club?.name ?? 'Câu lạc bộ',
+                closeTooltip: 'Đóng',
+                onClose: () => _close(context),
+              ),
+            ),
+            Expanded(
+              child: clubAsync.when(
+                loading: () =>
+                    const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text('Lỗi: $e')),
+                data: (club) {
+                  if (club == null) {
+                    return const Center(child: Text('Không tìm thấy câu lạc bộ'));
+                  }
+                  return ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: [
+                      ProfileInfoField(
+                        label: 'Tên câu lạc bộ',
+                        value: club.name,
+                        actionLabel: 'Đổi',
+                        actionSemantics: 'Đổi tên câu lạc bộ',
+                        onAction: () => _editName(context, ref, club),
+                      ),
+                      ProfileInfoField(
+                        label: 'Khu vực',
+                        value: club.regionName,
+                        actionLabel: 'Đổi',
+                        actionSemantics: 'Đổi khu vực',
+                        onAction: () => _editRegion(context, ref, club),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 16, 8),
+                        child: Text(
+                          'Huấn luyện viên (${club.coachCount})',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ),
+                      if (club.coaches.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(24, 8, 16, 8),
+                          child: Text('Chưa có HLV'),
+                        ),
+                      for (final coach in club.coaches)
+                        ProfileInfoField(
+                          label: coach.name.isEmpty ? 'HLV' : coach.name,
+                          value: coach.email.isEmpty
+                              ? 'Chưa cập nhật'
+                              : coach.email,
+                          actionLabel: 'Đổi',
+                          actionSemantics: 'Đổi huấn luyện viên ${coach.name}',
+                          onAction: () =>
+                              _editCoach(context, ref, club, coach),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 16, 8),
+                        child: OutlinedButton(
+                          onPressed: () => _addCoach(context, ref, club),
+                          child: const Text('Thêm huấn luyện viên'),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Center(
+                        child: TextButton(
+                          onPressed: () => _confirmDelete(
+                            context,
+                            ref,
+                            club,
+                            memberCount,
+                          ),
+                          child: Text(
+                            'Xoá câu lạc bộ',
+                            style: TextStyle(color: Colors.red[400]),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editName(
+    BuildContext context,
+    WidgetRef ref,
+    ClubModel club,
+  ) async {
+    await showProfileEditSheet(
+      context: context,
+      title: 'Đổi tên câu lạc bộ',
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
+        return _ClubNameEditor(
+          formKey: formKey,
+          initial: club.name,
+          saving: saving,
+          error: error,
+          onClearError: () => setError(null),
+          onSave: (name) => saveProfileSheet(
+            context: context,
+            sheetContext: sheetContext,
+            setSaving: setSaving,
+            setError: setError,
+            errorMapper: _clubError,
+            action: () => ref.read(clubRepositoryProvider).updateClubInfo(
+                  clubId: club.id,
+                  name: name,
+                  regionId: club.regionId,
+                  regionName: club.regionName,
+                ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _editRegion(
+    BuildContext context,
+    WidgetRef ref,
+    ClubModel club,
+  ) async {
+    await showProfileEditSheet(
+      context: context,
+      title: 'Đổi khu vực',
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
+        return _ClubRegionEditor(
+          formKey: formKey,
+          initialRegionId: club.regionId,
+          saving: saving,
+          error: error,
+          onClearError: () => setError(null),
+          onSave: (chiho) => saveProfileSheet(
+            context: context,
+            sheetContext: sheetContext,
+            setSaving: setSaving,
+            setError: setError,
+            errorMapper: _clubError,
+            action: () => ref.read(clubRepositoryProvider).updateClubInfo(
+                  clubId: club.id,
+                  name: club.name,
+                  regionId: chiho['id']!,
+                  regionName: chiho['name']!,
+                ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _addCoach(
+    BuildContext context,
+    WidgetRef ref,
+    ClubModel club,
+  ) async {
+    await showProfileEditSheet(
+      context: context,
+      title: 'Thêm huấn luyện viên',
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
+        return _CoachEditor(
+          formKey: formKey,
+          saving: saving,
+          error: error,
+          showLegacyNote: club.usesLegacyCoachFields,
+          onClearError: () => setError(null),
+          onSave: (name, email) => saveProfileSheet(
+            context: context,
+            sheetContext: sheetContext,
+            setSaving: setSaving,
+            setError: setError,
+            errorMapper: _clubError,
+            action: () => ref.read(clubRepositoryProvider).addCoach(
+                  clubId: club.id,
+                  name: name,
+                  email: email,
+                ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _editCoach(
+    BuildContext context,
+    WidgetRef ref,
+    ClubModel club,
+    ClubCoach coach,
+  ) async {
+    await showProfileEditSheet(
+      context: context,
+      title: 'Đổi huấn luyện viên',
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
+        return _CoachEditor(
+          formKey: formKey,
+          initialName: coach.name,
+          initialEmail: coach.email,
+          saving: saving,
+          error: error,
+          showLegacyNote: club.usesLegacyCoachFields,
+          canRemove: true,
+          onClearError: () => setError(null),
+          onSave: (name, email) async {
+            final nextEmail = normalizeCoachEmail(email);
+            if (nextEmail != coach.email) {
+              final confirmed = await showDialog<bool>(
+                context: sheetContext,
+                builder: (_) => AlertDialog(
+                  title: const Text('Đổi email HLV?'),
+                  content: Text(
+                    '${coach.email} sẽ mất quyền HLV của CLB này, $nextEmail sẽ có quyền',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(sheetContext, false),
+                      child: const Text('Huỷ'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(sheetContext, true),
+                      child: const Text('Đổi'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true) return;
+            }
+            if (!sheetContext.mounted) return;
+            await saveProfileSheet(
+              context: context,
+              sheetContext: sheetContext,
+              setSaving: setSaving,
+              setError: setError,
+              errorMapper: _clubError,
+              action: () => ref.read(clubRepositoryProvider).updateCoach(
+                    clubId: club.id,
+                    currentEmail: coach.email,
+                    name: name,
+                    email: email,
+                  ),
+            );
+          },
+          onRemove: () async {
+            final confirmed = await showDialog<bool>(
+              context: sheetContext,
+              builder: (_) => AlertDialog(
+                title: const Text('Gỡ khỏi câu lạc bộ?'),
+                content: Text(
+                  'Gỡ ${coach.name.isEmpty ? coach.email : coach.name} khỏi câu lạc bộ?',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheetContext, false),
+                    child: const Text('Huỷ'),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: Colors.red[400]),
+                    onPressed: () => Navigator.pop(sheetContext, true),
+                    child: const Text('Gỡ'),
+                  ),
+                ],
+              ),
+            );
+            if (confirmed != true || !sheetContext.mounted) return;
+            await saveProfileSheet(
+              context: context,
+              sheetContext: sheetContext,
+              setSaving: setSaving,
+              setError: setError,
+              errorMapper: _clubError,
+              successMessage: 'Đã gỡ huấn luyện viên',
+              action: () => ref.read(clubRepositoryProvider).removeCoach(
+                    clubId: club.id,
+                    email: coach.email,
+                  ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    ClubModel club,
+    int memberCount,
+  ) async {
+    final extra = memberCount > 0
+        ? ' CLB đang có $memberCount thành viên.'
+        : '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Xoá câu lạc bộ?'),
+        content: Text(
+          'Xoá CLB "${club.name}"?$extra Hành động này không thể hoàn tác.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Xoá'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await ref.read(clubRepositoryProvider).deleteClub(club.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã xoá câu lạc bộ')),
+        );
+        _close(context);
+      }
+    }
+  }
+}
+
+String _clubError(Object error) {
+  if (error is ClubCoachException) return error.message;
+  return 'Không lưu được. Vui lòng thử lại.';
+}
+
+class _ClubNameEditor extends StatefulWidget {
+  final GlobalKey<FormState> formKey;
+  final String initial;
+  final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
+  final ValueChanged<String> onSave;
+
+  const _ClubNameEditor({
+    required this.formKey,
+    required this.initial,
+    required this.saving,
+    required this.error,
+    required this.onClearError,
+    required this.onSave,
+  });
+
+  @override
+  State<_ClubNameEditor> createState() => _ClubNameEditorState();
+}
+
+class _ClubNameEditorState extends State<_ClubNameEditor> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: widget.formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            controller: _ctrl,
+            enabled: !widget.saving,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'Tên câu lạc bộ *',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.sports_martial_arts),
+            ),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Bắt buộc' : null,
+          ),
+          const SizedBox(height: 16),
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
+            saving: widget.saving,
+            onSave: () {
+              widget.onClearError();
+              if (!widget.formKey.currentState!.validate()) return;
+              widget.onSave(_ctrl.text.trim());
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClubRegionEditor extends StatefulWidget {
+  final GlobalKey<FormState> formKey;
+  final String initialRegionId;
+  final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
+  final ValueChanged<Map<String, String>> onSave;
+
+  const _ClubRegionEditor({
+    required this.formKey,
+    required this.initialRegionId,
+    required this.saving,
+    required this.error,
+    required this.onClearError,
+    required this.onSave,
+  });
+
+  @override
+  State<_ClubRegionEditor> createState() => _ClubRegionEditorState();
+}
+
+class _ClubRegionEditorState extends State<_ClubRegionEditor> {
+  late Map<String, String> _chiho;
+
+  @override
+  void initState() {
+    super.initState();
+    _chiho = kChihoList.firstWhere(
+      (c) => c['id'] == widget.initialRegionId,
+      orElse: () => kChihoList.first,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: widget.formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<Map<String, String>>(
+            initialValue: _chiho,
+            decoration: const InputDecoration(
+              labelText: 'Khu vực *',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.location_on),
+            ),
+            items: kChihoList
+                .map((chiho) => DropdownMenuItem(
+                      value: chiho,
+                      child: Text(chiho['name']!),
+                    ))
+                .toList(),
+            onChanged: widget.saving
+                ? null
+                : (val) {
+                    if (val != null) setState(() => _chiho = val);
+                  },
+          ),
+          const SizedBox(height: 16),
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
+            saving: widget.saving,
+            onSave: () {
+              widget.onClearError();
+              widget.onSave(_chiho);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CoachEditor extends StatefulWidget {
+  final GlobalKey<FormState> formKey;
+  final String initialName;
+  final String initialEmail;
+  final bool saving;
+  final String? error;
+  final bool showLegacyNote;
+  final bool canRemove;
+  final VoidCallback onClearError;
+  final void Function(String name, String email) onSave;
+  final VoidCallback? onRemove;
+
+  const _CoachEditor({
+    required this.formKey,
+    this.initialName = '',
+    this.initialEmail = '',
+    required this.saving,
+    required this.error,
+    required this.showLegacyNote,
+    this.canRemove = false,
+    required this.onClearError,
+    required this.onSave,
+    this.onRemove,
+  });
+
+  @override
+  State<_CoachEditor> createState() => _CoachEditorState();
+}
+
+class _CoachEditorState extends State<_CoachEditor> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _emailCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.initialName);
+    _emailCtrl = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: widget.formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.showLegacyNote) ...[
+            Text(
+              kLegacyCoachVerifyNote,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Colors.orange.shade800,
+                  ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          TextFormField(
+            controller: _nameCtrl,
+            enabled: !widget.saving,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+            decoration: const InputDecoration(
+              labelText: 'Tên HLV *',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.person_outline),
+            ),
+            validator: validateAccountFullName,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _emailCtrl,
+            enabled: !widget.saving,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'Email (Gmail) *',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.email_outlined),
+              helperText: 'HLV đăng nhập bằng Gmail này',
+            ),
+            validator: validateAccountEmail,
+          ),
+          const SizedBox(height: 16),
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
+            saving: widget.saving,
+            onSave: () {
+              widget.onClearError();
+              if (!widget.formKey.currentState!.validate()) return;
+              widget.onSave(_nameCtrl.text.trim(), _emailCtrl.text.trim());
+            },
+          ),
+          if (widget.canRemove) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: widget.saving ? null : widget.onRemove,
+              child: Text(
+                'Gỡ khỏi câu lạc bộ',
+                style: TextStyle(color: Colors.red[400]),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

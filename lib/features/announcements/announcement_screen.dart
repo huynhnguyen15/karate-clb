@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_drawer.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/coach_access.dart';
 import 'announcement_model.dart';
 import 'announcement_provider.dart';
 
@@ -51,7 +52,14 @@ class _AnnouncementCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
-    final canManage = isAdmin || isCoach;
+    final selectedClubId = ref.watch(currentUserClubIdProvider);
+    final canManage = coachCanManageClubId(
+          isAdmin: isAdmin,
+          isCoach: isCoach,
+          selectedClubId: selectedClubId,
+          resourceClubId: announcement.clubId,
+        ) ||
+        (isCoach && announcement.clubId == null);
     final dateStr =
         DateFormat('dd/MM/yyyy HH:mm').format(announcement.createdAt);
 
@@ -124,6 +132,22 @@ class _AnnouncementCard extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
+      final allowed = coachCanManageClubId(
+            isAdmin: ref.read(isAdminProvider),
+            isCoach: ref.read(isCoachProvider),
+            selectedClubId: ref.read(currentUserClubIdProvider),
+            resourceClubId: announcement.clubId,
+          ) ||
+          (ref.read(isCoachProvider) && announcement.clubId == null);
+      if (!allowed) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Không có quyền xoá thông báo của CLB khác')),
+          );
+        }
+        return;
+      }
       await ref
           .read(announcementRepositoryProvider)
           .deleteAnnouncement(announcement.id);

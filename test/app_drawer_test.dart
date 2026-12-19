@@ -1,5 +1,6 @@
 import 'package:clb_app/core/theme/app_theme.dart';
 import 'package:clb_app/features/auth/auth_provider.dart';
+import 'package:clb_app/features/clubs/club_model.dart';
 import 'package:clb_app/features/clubs/club_provider.dart';
 import 'package:clb_app/shared/widgets/app_drawer.dart';
 import 'package:clb_app/shared/widgets/app_version_label.dart';
@@ -182,6 +183,7 @@ void main() {
           isMemberProvider.overrideWithValue(false),
           userProfileProvider.overrideWith((ref) => Stream.value(null)),
           effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+          roleReadyProvider.overrideWithValue(true),
         ],
       );
       expectNoOverflow(tester);
@@ -215,6 +217,7 @@ void main() {
             }),
           ),
           effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+          roleReadyProvider.overrideWithValue(true),
         ],
       );
       expectNoOverflow(tester);
@@ -255,6 +258,7 @@ void main() {
               clubName: 'CLB Karate Tokyo',
             ),
           ),
+          roleReadyProvider.overrideWithValue(true),
         ],
       );
       expectNoOverflow(tester);
@@ -288,6 +292,7 @@ void main() {
             }),
           ),
           effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+          roleReadyProvider.overrideWithValue(true),
         ],
       );
       expectNoOverflow(tester);
@@ -328,6 +333,7 @@ void main() {
               clubName: longClubName,
             ),
           ),
+          roleReadyProvider.overrideWithValue(true),
         ],
       );
       expectNoOverflow(tester);
@@ -344,9 +350,26 @@ void main() {
     }
   });
 
-  testWidgets('menu HLV 320x568 không overflow', (tester) async {
+  ClubModel clubFixture({
+    required String id,
+    required String name,
+    String regionName = 'Kanto',
+  }) {
+    return ClubModel(
+      id: id,
+      name: name,
+      regionId: 'kanto',
+      regionName: regionName,
+      coaches: const [ClubCoach(email: 'hlv@example.com', name: 'HLV User')],
+      coachEmails: const ['hlv@example.com'],
+      createdAt: DateTime(2024, 1, 1),
+    );
+  }
+
+  testWidgets('menu HLV 1 CLB 320x568 không overflow', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
+      final club = clubFixture(id: 'tokyo', name: 'Akabane');
       await pumpDrawer(
         tester,
         overrides: [
@@ -356,22 +379,60 @@ void main() {
           isMemberProvider.overrideWithValue(false),
           userProfileProvider.overrideWith(
             (ref) => Stream.value({
-              'role': 'coach',
+              'role': 'member_user',
               'fullName': 'HLV User',
-              'clubId': 'tokyo',
             }),
           ),
           effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+          roleReadyProvider.overrideWithValue(true),
+          coachClubsProvider.overrideWithValue([club]),
+          selectedCoachClubProvider.overrideWithValue(club),
         ],
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
       expectSquareDrawer(tester, width: 320);
+      expect(find.textContaining('CLB đang chọn:'), findsNothing);
       await expectMenuItem(tester, 'Nhóm của tôi');
       await expectMenuItem(tester, 'Quản lý nhóm');
       await expectMenuItem(tester, 'Thành viên CLB');
       await expectMenuItem(tester, 'Danh sách đăng ký');
       await expectMenuItem(tester, 'Thông tin cá nhân');
+      await expectMenuItem(tester, 'Đăng xuất');
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('menu HLV 2 CLB hiện dòng CLB đang chọn', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final akabane = clubFixture(id: 'akabane', name: 'Akabane');
+      final shinjuku = clubFixture(id: 'shinjuku', name: 'Shinjuku');
+      await pumpDrawer(
+        tester,
+        overrides: [
+          isGuestProvider.overrideWithValue(false),
+          isAdminProvider.overrideWithValue(false),
+          isCoachProvider.overrideWithValue(true),
+          isMemberProvider.overrideWithValue(false),
+          userProfileProvider.overrideWith(
+            (ref) => Stream.value({
+              'role': 'member_user',
+              'fullName': 'HLV User',
+            }),
+          ),
+          effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+          roleReadyProvider.overrideWithValue(true),
+          coachClubsProvider.overrideWithValue([akabane, shinjuku]),
+          selectedCoachClubProvider.overrideWithValue(akabane),
+        ],
+      );
+      expectNoOverflow(tester);
+      expectCloseButtonOnRight(tester);
+      expectSquareDrawer(tester, width: 320);
+      await expectMenuItem(tester, 'CLB đang chọn: Akabane');
+      await expectMenuItem(tester, 'Nhóm của tôi');
       await expectMenuItem(tester, 'Đăng xuất');
     } finally {
       semantics.dispose();

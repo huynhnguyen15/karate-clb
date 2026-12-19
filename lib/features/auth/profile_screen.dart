@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_page_header.dart';
+import '../../shared/widgets/profile_edit.dart';
+import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
 import '../guest/guest_user_model.dart';
 import 'account_profile_validators.dart';
@@ -28,6 +28,8 @@ class ProfileScreen extends ConsumerWidget {
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
     final membership = ref.watch(effectiveClubMembershipProvider);
+    final coachClubs =
+        isCoach ? ref.watch(coachClubsProvider) : const <ClubModel>[];
     final user = ref.watch(authStateProvider).valueOrNull;
     final hasPassword = ref.watch(hasPasswordLoginProvider);
 
@@ -59,7 +61,7 @@ class ProfileScreen extends ConsumerWidget {
                   return ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
-                      _ProfileField(
+                      ProfileInfoField(
                         label: 'Họ và tên',
                         value: _displayName(profile, user),
                         actionLabel: 'Đổi',
@@ -71,29 +73,30 @@ class ProfileScreen extends ConsumerWidget {
                           isCoach: isCoach,
                           membership: membership,
                           profile: profile,
+                          coachClubs: coachClubs,
                         ),
-                      _ProfileField(
+                      ProfileInfoField(
                         label: 'Số điện thoại',
                         value: _textOrEmpty(profile['phoneNumber']),
                         actionLabel: 'Đổi',
                         actionSemantics: 'Đổi số điện thoại',
                         onAction: () => _editPhone(context, ref, profile),
                       ),
-                      _ProfileField(
+                      ProfileInfoField(
                         label: 'Email',
                         value: _textOrEmpty(
                           profile['email'] ?? user?.email,
                         ),
                       ),
                       if (hasPassword)
-                        _ProfileField(
+                        ProfileInfoField(
                           label: 'Mật khẩu',
                           value: '********',
                           actionLabel: 'Đổi',
                           actionSemantics: 'Đổi mật khẩu',
                           onAction: () => _editPassword(context, ref),
                         ),
-                      _ProfileField(
+                      ProfileInfoField(
                         label: 'Địa chỉ',
                         value: _textOrEmpty(profile['address']),
                         actionLabel: 'Đổi',
@@ -101,7 +104,7 @@ class ProfileScreen extends ConsumerWidget {
                         onAction: () => _editAddress(context, ref, profile),
                       ),
                       if (_showVisa(profile, isCoach: isCoach, isAdmin: isAdmin))
-                        _ProfileField(
+                        ProfileInfoField(
                           label: 'Loại visa',
                           value: _textOrEmpty(profile['visa']),
                           secondLabel: 'Thời hạn',
@@ -112,7 +115,7 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                       if (_showTraining(profile,
                           isCoach: isCoach, isAdmin: isAdmin))
-                        _ProfileField(
+                        ProfileInfoField(
                           label: 'Mục đích tập',
                           value: _purposeLabel(profile['trainingPurpose']),
                           secondLabel: 'Đã tập',
@@ -204,7 +207,7 @@ class ProfileScreen extends ConsumerWidget {
       if (fullName != null && fullName.isNotEmpty) return fullName;
       return ref.read(authStateProvider).valueOrNull?.displayName?.trim() ?? '';
     }();
-    await _showEditSheet(
+    await showProfileEditSheet(
       context: context,
       title: 'Đổi họ và tên',
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
@@ -214,7 +217,7 @@ class ProfileScreen extends ConsumerWidget {
           saving: saving,
           error: error,
           onClearError: () => setError(null),
-          onSave: (name) => _save(
+          onSave: (name) => saveProfileSheet(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
@@ -237,7 +240,7 @@ class ProfileScreen extends ConsumerWidget {
     WidgetRef ref,
     Map<String, dynamic> profile,
   ) async {
-    await _showEditSheet(
+    await showProfileEditSheet(
       context: context,
       title: 'Đổi số điện thoại',
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
@@ -247,7 +250,7 @@ class ProfileScreen extends ConsumerWidget {
           saving: saving,
           error: error,
           onClearError: () => setError(null),
-          onSave: (phone) => _save(
+          onSave: (phone) => saveProfileSheet(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
@@ -264,7 +267,7 @@ class ProfileScreen extends ConsumerWidget {
     WidgetRef ref,
     Map<String, dynamic> profile,
   ) async {
-    await _showEditSheet(
+    await showProfileEditSheet(
       context: context,
       title: 'Đổi địa chỉ',
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
@@ -274,7 +277,7 @@ class ProfileScreen extends ConsumerWidget {
           saving: saving,
           error: error,
           onClearError: () => setError(null),
-          onSave: (address) => _save(
+          onSave: (address) => saveProfileSheet(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
@@ -291,7 +294,7 @@ class ProfileScreen extends ConsumerWidget {
     WidgetRef ref,
     Map<String, dynamic> profile,
   ) async {
-    await _showEditSheet(
+    await showProfileEditSheet(
       context: context,
       title: 'Đổi thông tin visa',
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
@@ -302,7 +305,7 @@ class ProfileScreen extends ConsumerWidget {
           saving: saving,
           error: error,
           onClearError: () => setError(null),
-          onSave: (visa, date) => _save(
+          onSave: (visa, date) => saveProfileSheet(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
@@ -324,7 +327,7 @@ class ProfileScreen extends ConsumerWidget {
   ) async {
     final purposeRaw = profile['trainingPurpose'] as String?;
     final experienceRaw = profile['trainingExperience'] as String?;
-    await _showEditSheet(
+    await showProfileEditSheet(
       context: context,
       title: 'Đổi mục đích tập luyện',
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
@@ -339,7 +342,7 @@ class ProfileScreen extends ConsumerWidget {
           saving: saving,
           error: error,
           onClearError: () => setError(null),
-          onSave: (purpose, experience) => _save(
+          onSave: (purpose, experience) => saveProfileSheet(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
@@ -355,7 +358,7 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _editPassword(BuildContext context, WidgetRef ref) async {
-    await _showEditSheet(
+    await showProfileEditSheet(
       context: context,
       title: 'Đổi mật khẩu',
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
@@ -364,7 +367,7 @@ class ProfileScreen extends ConsumerWidget {
           saving: saving,
           error: error,
           onClearError: () => setError(null),
-          onSave: (current, next) => _save(
+          onSave: (current, next) => saveProfileSheet(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
@@ -414,87 +417,43 @@ class ProfileScreen extends ConsumerWidget {
     }
     return ref.read(profileRepositoryProvider).updateFields(uid, fields);
   }
-
-  Future<void> _save({
-    required BuildContext context,
-    required BuildContext sheetContext,
-    required void Function(bool) setSaving,
-    required void Function(String?) setError,
-    required Future<void> Function() action,
-    String Function(Object error)? errorMapper,
-  }) async {
-    setError(null);
-    setSaving(true);
-    try {
-      await action();
-      if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã lưu')),
-        );
-      }
-    } catch (e) {
-      setSaving(false);
-      final message = e is TimeoutException
-          ? 'Mạng chậm hoặc mất kết nối. Thay đổi có thể được lưu khi có mạng lại.'
-          : (errorMapper?.call(e) ?? 'Không lưu được. Vui lòng thử lại.');
-      setError(message);
-    }
-  }
-
-  Future<void> _showEditSheet({
-    required BuildContext context,
-    required String title,
-    required Widget Function(
-      BuildContext sheetContext,
-      GlobalKey<FormState> formKey,
-      bool saving,
-      void Function(bool) setSaving,
-      String? error,
-      void Function(String?) setError,
-    ) builder,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: false,
-      isDismissible: false,
-      showDragHandle: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) {
-        return _EditSheetScaffold(
-          title: title,
-          builder: builder,
-        );
-      },
-    );
-  }
 }
 
 class _ClubField extends StatelessWidget {
   final bool isCoach;
   final MyClubMembership membership;
   final Map<String, dynamic> profile;
+  final List<ClubModel> coachClubs;
 
   const _ClubField({
     required this.isCoach,
     required this.membership,
     required this.profile,
+    required this.coachClubs,
   });
 
   @override
   Widget build(BuildContext context) {
     if (isCoach) {
-      final name = (profile['clubName'] as String?)?.trim();
-      return _ProfileField(
-        label: 'Câu lạc bộ',
-        value: (name == null || name.isEmpty) ? 'Chưa cập nhật' : name,
+      if (coachClubs.isEmpty) {
+        return const ProfileInfoField(
+          label: 'Câu lạc bộ',
+          value: 'Chưa cập nhật',
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final club in coachClubs)
+            ProfileInfoField(
+              label: 'Câu lạc bộ',
+              value: club.name.trim().isEmpty ? 'Chưa cập nhật' : club.name,
+            ),
+        ],
       );
     }
     if (membership.isPending) {
-      return _ProfileField(
+      return ProfileInfoField(
         label: 'Câu lạc bộ',
         chip: 'Chờ duyệt: ${membership.clubName ?? 'CLB'}',
       );
@@ -502,271 +461,17 @@ class _ClubField extends StatelessWidget {
     if (membership.isActive) {
       final name = (membership.clubName ?? profile['clubName'] as String?)
           ?.trim();
-      return _ProfileField(
+      return ProfileInfoField(
         label: 'Câu lạc bộ',
         value: (name == null || name.isEmpty) ? 'Chưa cập nhật' : name,
       );
     }
-    return _ProfileField(
+    return ProfileInfoField(
       label: 'Câu lạc bộ',
       chip: 'Chưa vào CLB',
       actionLabel: 'Đăng ký',
       actionSemantics: 'Đăng ký vào câu lạc bộ',
       onAction: () => context.push('/club/join'),
-    );
-  }
-}
-
-class _ProfileField extends StatelessWidget {
-  final String label;
-  final String? value;
-  final String? secondLabel;
-  final String? secondValue;
-  final String? chip;
-  final String? actionLabel;
-  final String? actionSemantics;
-  final VoidCallback? onAction;
-
-  const _ProfileField({
-    required this.label,
-    this.value,
-    this.secondLabel,
-    this.secondValue,
-    this.chip,
-    this.actionLabel,
-    this.actionSemantics,
-    this.onAction,
-  });
-
-  static const _buttonWidth = 88.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 9, 16, 9),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _ValueBlock(
-                      label: label,
-                      value: value,
-                      chip: chip,
-                    ),
-                  ),
-                  if (secondLabel != null) ...[
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _ValueBlock(
-                        label: secondLabel!,
-                        value: secondValue,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: _buttonWidth,
-              height: 48,
-              child: onAction == null
-                  ? const SizedBox.shrink()
-                  : Semantics(
-                      container: true,
-                      button: true,
-                      label: actionSemantics ?? actionLabel,
-                      excludeSemantics: true,
-                      onTap: onAction,
-                      child: OutlinedButton(
-                        onPressed: onAction,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colorScheme.primary,
-                          side: BorderSide(color: colorScheme.primary),
-                          shape: const StadiumBorder(),
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(_buttonWidth, 48),
-                        ),
-                        child: Text(actionLabel ?? 'Đổi'),
-                      ),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ValueBlock extends StatelessWidget {
-  final String label;
-  final String? value;
-  final String? chip;
-
-  const _ValueBlock({required this.label, this.value, this.chip});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        if (chip != null)
-          AppStatusChip(label: chip!)
-        else
-          Text(
-            value ?? 'Chưa cập nhật',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _EditSheetScaffold extends StatefulWidget {
-  final String title;
-  final Widget Function(
-    BuildContext sheetContext,
-    GlobalKey<FormState> formKey,
-    bool saving,
-    void Function(bool) setSaving,
-    String? error,
-    void Function(String?) setError,
-  ) builder;
-
-  const _EditSheetScaffold({
-    required this.title,
-    required this.builder,
-  });
-
-  @override
-  State<_EditSheetScaffold> createState() => _EditSheetScaffoldState();
-}
-
-class _EditSheetScaffoldState extends State<_EditSheetScaffold> {
-  final _formKey = GlobalKey<FormState>();
-  bool _saving = false;
-  String? _error;
-
-  void _setSaving(bool value) {
-    if (!mounted) return;
-    setState(() => _saving = value);
-  }
-
-  void _setError(String? value) {
-    if (!mounted) return;
-    setState(() => _error = value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_saving,
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.title,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              widget.builder(
-                context,
-                _formKey,
-                _saving,
-                _setSaving,
-                _error,
-                _setError,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetSaveError extends StatelessWidget {
-  final String? message;
-  const _SheetSaveError({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    if (message == null || message!.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        message!,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
-      ),
-    );
-  }
-}
-
-class _SheetActions extends StatelessWidget {
-  final bool saving;
-  final VoidCallback onSave;
-
-  const _SheetActions({required this.saving, required this.onSave});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton(
-            onPressed: saving ? null : () => Navigator.of(context).pop(),
-            child: const Text('Huỷ'),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: FilledButton(
-            onPressed: saving ? null : onSave,
-            child: saving
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Lưu'),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -826,8 +531,8 @@ class _NameEditorState extends State<_NameEditor> {
             validator: validateAccountFullName,
           ),
           const SizedBox(height: 16),
-          _SheetSaveError(message: widget.error),
-          _SheetActions(
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
             saving: widget.saving,
             onSave: () {
               widget.onClearError();
@@ -902,8 +607,8 @@ class _PhoneEditorState extends State<_PhoneEditor> {
             validator: validateAccountPhone,
           ),
           const SizedBox(height: 16),
-          _SheetSaveError(message: widget.error),
-          _SheetActions(
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
             saving: widget.saving,
             onSave: () {
               widget.onClearError();
@@ -972,8 +677,8 @@ class _AddressEditorState extends State<_AddressEditor> {
             validator: validateAccountAddress,
           ),
           const SizedBox(height: 16),
-          _SheetSaveError(message: widget.error),
-          _SheetActions(
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
             saving: widget.saving,
             onSave: () {
               widget.onClearError();
@@ -1084,8 +789,8 @@ class _VisaEditorState extends State<_VisaEditor> {
             ),
           ),
           const SizedBox(height: 16),
-          _SheetSaveError(message: widget.error),
-          _SheetActions(
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
             saving: widget.saving,
             onSave: () {
               widget.onClearError();
@@ -1177,8 +882,8 @@ class _TrainingEditorState extends State<_TrainingEditor> {
                   },
           ),
           const SizedBox(height: 16),
-          _SheetSaveError(message: widget.error),
-          _SheetActions(
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
             saving: widget.saving,
             onSave: () {
               widget.onClearError();
@@ -1294,8 +999,8 @@ class _PasswordEditorState extends State<_PasswordEditor> {
                 validateAccountPasswordConfirm(v, _nextCtrl.text),
           ),
           const SizedBox(height: 16),
-          _SheetSaveError(message: widget.error),
-          _SheetActions(
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
             saving: widget.saving,
             onSave: () {
               widget.onClearError();

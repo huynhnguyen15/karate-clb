@@ -6,14 +6,17 @@ import '../../features/announcements/announcement_form_screen.dart';
 import '../../features/announcements/announcement_model.dart';
 import '../../features/announcements/announcement_screen.dart';
 import '../../features/auth/auth_provider.dart';
+import '../../features/auth/coach_profile_bootstrap.dart';
 import '../../features/auth/logged_out_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/onboarding_screen.dart';
 import '../../features/auth/profile_screen.dart';
 import '../../features/auth/signup_screen.dart';
+import '../../features/clubs/admin_club_detail_screen.dart';
 import '../../features/clubs/admin_club_member_screen.dart';
 import '../../features/clubs/admin_club_screen.dart';
 import '../../features/clubs/club_join_screen.dart';
+import '../../features/clubs/club_provider.dart';
 import '../../features/coach/coach_group_screen.dart';
 import '../../features/coach/coach_member_screen.dart';
 import '../../features/coach/coach_registration_screen.dart';
@@ -29,6 +32,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh();
   ref.listen(authStateProvider, (_, __) => refresh.ping());
   ref.listen(userProfileProvider, (_, __) => refresh.ping());
+  ref.listen(clubsStreamProvider, (_, __) => refresh.ping());
+  ref.listen(userRoleProvider, (_, __) => refresh.ping());
+  ref.listen(coachBootstrapPendingProvider, (_, __) => refresh.ping());
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -59,15 +65,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final hasProfile = profileAsync.valueOrNull != null;
       if (!hasProfile) {
+        if (ref.read(coachBootstrapPendingProvider)) return null;
         if (loc == '/onboarding') return null;
         return '/onboarding';
       }
 
+      // Role chưa sẵn sàng (đang tải CLB HLV): giữ route, không nháy redirect.
+      if (!ref.read(roleReadyProvider)) return null;
+
       if (loc == '/onboarding' || loc == '/login' || loc == '/signup') {
         return '/';
       }
-      if (loc == '/club/join' &&
-          profileAsync.valueOrNull?['role'] != 'member_user') {
+      if (loc == '/club/join' && ref.read(userRoleProvider) != 'member_user') {
         return '/';
       }
       return null;
@@ -136,6 +145,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/clubs',
         builder: (context, state) => const AdminClubScreen(),
+      ),
+      GoRoute(
+        path: '/admin/clubs/:id',
+        builder: (context, state) => AdminClubDetailScreen(
+          clubId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/admin/groups',

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/linked_notes.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/coach_access.dart';
 import 'schedule_provider.dart';
 import 'session_model.dart';
 
@@ -18,13 +19,18 @@ class SessionDetailSheet extends ConsumerWidget {
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
     final coachClubId = ref.watch(currentUserClubIdProvider);
-    final coachClubName =
-        ref.watch(userProfileProvider).valueOrNull?['clubName'] as String?;
+    final coachClubName = ref.watch(currentUserClubNameProvider);
     final ownsClub = session.clubId != null
         ? session.clubId == coachClubId
         : coachClubName != null &&
             session.clubName.toLowerCase() == coachClubName.toLowerCase();
-    final canManage = isAdmin || (isCoach && ownsClub);
+    final canManage = coachCanManageClubId(
+          isAdmin: isAdmin,
+          isCoach: isCoach,
+          selectedClubId: coachClubId,
+          resourceClubId: session.clubId,
+        ) ||
+        (isCoach && session.clubId == null && ownsClub);
     final dateStr = DateFormat('EEEE, dd/MM/yyyy', 'vi').format(session.date);
 
     return Padding(
@@ -136,6 +142,25 @@ class SessionDetailSheet extends ConsumerWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
+      final isAdmin = ref.read(isAdminProvider);
+      final isCoach = ref.read(isCoachProvider);
+      final selectedClubId = ref.read(currentUserClubIdProvider);
+      final allowed = coachCanManageClubId(
+            isAdmin: isAdmin,
+            isCoach: isCoach,
+            selectedClubId: selectedClubId,
+            resourceClubId: session.clubId,
+          ) ||
+          (isCoach &&
+              session.clubId == null &&
+              (ref.read(currentUserClubNameProvider)?.toLowerCase() ==
+                  session.clubName.toLowerCase()));
+      if (!allowed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không có quyền xoá buổi tập này')),
+        );
+        return;
+      }
       try {
         await ref.read(scheduleRepositoryProvider).deleteSession(session.id);
         if (context.mounted) context.pop();

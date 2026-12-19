@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/sign_out.dart';
+import '../../features/clubs/club_model.dart';
 import '../../features/clubs/club_provider.dart';
 import '../open_library.dart';
 import 'app_page_header.dart';
@@ -49,6 +50,11 @@ class AppDrawer extends ConsumerWidget {
     final currentRoute = GoRouterState.of(context).uri.path;
     final profileLoaded = profileAsync.hasValue;
     final hasProfile = profile != null;
+    final roleReady = isGuest ? true : ref.watch(roleReadyProvider);
+    final coachClubs =
+        isCoach ? ref.watch(coachClubsProvider) : const <ClubModel>[];
+    final selectedClub =
+        isCoach ? ref.watch(selectedCoachClubProvider) : null;
     final statusChip = _statusChipForMember(
       isMember: isMember,
       membership: membership,
@@ -64,6 +70,9 @@ class AppDrawer extends ConsumerWidget {
       profileLoaded: profileLoaded,
       membership: membership,
       currentRoute: currentRoute,
+      roleReady: roleReady,
+      coachClubs: coachClubs,
+      selectedClub: selectedClub,
     );
 
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -116,6 +125,51 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
+  Future<void> _pickCoachClub(
+    BuildContext context,
+    WidgetRef ref,
+    List<ClubModel> clubs,
+  ) async {
+    final selectedId = ref.read(selectedClubIdProvider);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Text(
+                'Chọn câu lạc bộ',
+                style: Theme.of(sheetContext)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              for (final club in clubs)
+                ListTile(
+                  title: Text(club.name),
+                  subtitle: Text(club.regionName),
+                  trailing: club.id == selectedId
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => Navigator.pop(sheetContext, club.id),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked != null) {
+      await ref.read(selectedClubIdPrefProvider.notifier).select(picked);
+    }
+  }
+
   String? _statusChipForMember({
     required bool isMember,
     required MyClubMembership membership,
@@ -141,8 +195,11 @@ class AppDrawer extends ConsumerWidget {
     required bool profileLoaded,
     required MyClubMembership membership,
     required String currentRoute,
+    required bool roleReady,
+    required List<ClubModel> coachClubs,
+    required ClubModel? selectedClub,
   }) {
-    if (!isGuest && !profileLoaded) {
+    if (!isGuest && (!profileLoaded || (hasProfile && !roleReady))) {
       return [
         _MenuSection(
           title: 'Tài khoản',
@@ -249,6 +306,12 @@ class AppDrawer extends ConsumerWidget {
         _MenuSection(
           title: 'Câu lạc bộ',
           items: [
+            if (coachClubs.length >= 2)
+              _MenuItemData(
+                label:
+                    'CLB đang chọn: ${selectedClub?.name ?? coachClubs.first.name}',
+                onTap: () => _pickCoachClub(context, ref, coachClubs),
+              ),
             _MenuItemData(
               label: 'Nhóm của tôi',
               selected: currentRoute == '/groups/pick',

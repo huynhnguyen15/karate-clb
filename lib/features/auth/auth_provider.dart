@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../clubs/club_provider.dart';
 import 'auth_repository.dart';
+import '../clubs/coach_access.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository();
@@ -26,11 +28,29 @@ final hasProfileProvider = Provider<bool>((ref) {
   return profileAsync.valueOrNull != null;
 });
 
-// 'admin' | 'coach' | 'member_user' | null (guest or no profile yet)
+/// True khi role đã xác định, không nháy menu/redirect lúc đang tải.
+final roleReadyProvider = Provider<bool>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return true;
+  final profileAsync = ref.watch(userProfileProvider);
+  if (!profileAsync.hasValue) return false;
+  final profile = profileAsync.valueOrNull;
+  if (profile == null) return true;
+  if (profile['role'] == 'admin') return true;
+  return ref.watch(coachClubsReadyProvider);
+});
+
+// 'admin' | 'coach' | 'member_user' | null (guest, chưa hồ sơ, hoặc đang tải)
 final userRoleProvider = Provider<String?>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
-  if (user == null) return null;
-  return ref.watch(userProfileProvider).valueOrNull?['role'] as String?;
+  final profileAsync = ref.watch(userProfileProvider);
+  return resolveUserRole(
+    isGuest: user == null,
+    profileLoaded: profileAsync.hasValue,
+    profile: profileAsync.valueOrNull,
+    coachClubsLoaded: ref.watch(coachClubsReadyProvider),
+    coachClubCount: ref.watch(coachClubsProvider).length,
+  );
 });
 
 final isAdminProvider = Provider<bool>((ref) {
@@ -67,9 +87,22 @@ final hasPasswordLoginProvider = Provider<bool>((ref) {
 });
 
 final currentUserClubIdProvider = Provider<String?>((ref) {
+  if (ref.watch(isCoachProvider)) {
+    return ref.watch(selectedClubIdProvider);
+  }
   return ref.watch(userProfileProvider).valueOrNull?['clubId'] as String?;
 });
 
 final currentUserRegionIdProvider = Provider<String?>((ref) {
+  if (ref.watch(isCoachProvider)) {
+    return ref.watch(selectedCoachClubProvider)?.regionId;
+  }
   return ref.watch(userProfileProvider).valueOrNull?['regionId'] as String?;
+});
+
+final currentUserClubNameProvider = Provider<String?>((ref) {
+  if (ref.watch(isCoachProvider)) {
+    return ref.watch(selectedCoachClubProvider)?.name;
+  }
+  return ref.watch(userProfileProvider).valueOrNull?['clubName'] as String?;
 });

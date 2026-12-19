@@ -13,8 +13,7 @@ class CoachMemberScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final clubId = ref.watch(currentUserClubIdProvider);
-    final profile = ref.watch(userProfileProvider).valueOrNull;
-    final clubName = profile?['clubName'] as String? ?? 'Câu lạc bộ';
+    final clubName = ref.watch(currentUserClubNameProvider) ?? 'Câu lạc bộ';
     final allMembersAsync = ref.watch(allClubMembersStreamProvider);
 
     final members = allMembersAsync.valueOrNull

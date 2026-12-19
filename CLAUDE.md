@@ -69,24 +69,30 @@ lib/
 |---|---|---|
 | Guest | `null` (chưa đăng nhập) | Xem công khai |
 | Thành viên | `'member_user'` | Xem lịch/thông báo của CLB và nhóm mình |
-| Huấn luyện viên | `'coach'` | Quản lý CLB được giao |
-| Quản trị viên | `'admin'` | Toàn quyền |
+| Huấn luyện viên | suy ra từ CLB | `'coach'` khi `coachClubsProvider` không rỗng. Hồ sơ `users.role` có thể vẫn là `'member_user'` hoặc `'coach'` cũ |
+| Quản trị viên | `'admin'` | Toàn quyền. Luôn là admin, không phụ thuộc danh sách CLB |
 
-Không còn mặc định admin: nếu user đã đăng nhập nhưng chưa có doc trong `users`, `userRoleProvider` trả `null` và router chuyển tới `/onboarding`.
+Không còn mặc định admin: nếu user đã đăng nhập nhưng chưa có doc trong `users`, `userRoleProvider` trả `null` và router chuyển tới `/onboarding`, trừ HLV đã xác minh email (tự tạo hồ sơ tối thiểu).
+
+Role `'coach'` cũ mà không còn CLB nào thì `userRoleProvider` trả `'member_user'`. Đang tải profile hoặc danh sách CLB thì role chưa sẵn sàng (`roleReadyProvider` = false) để menu/router không nháy.
 
 ### RBAC Providers (`lib/features/auth/auth_provider.dart`)
 
 ```dart
 userProfileProvider       // StreamProvider<Map<String,dynamic>?> — Firestore users/{uid}; null nếu chưa có hồ sơ
 hasProfileProvider        // Provider<bool> — true khi profile đã load và doc users/{uid} tồn tại
-userRoleProvider          // Provider<String?> — 'admin' | 'coach' | 'member_user' | null (guest hoặc chưa có hồ sơ)
+roleReadyProvider         // Provider<bool> — false khi đang tải profile hoặc CLB (trừ admin)
+userRoleProvider          // Provider<String?> — 'admin' | 'coach' | 'member_user' | null
 isAdminProvider           // Provider<bool>
 isCoachProvider           // Provider<bool>
 isMemberProvider          // Provider<bool>
 isGuestProvider           // Provider<bool> — true khi chưa đăng nhập
 isAuthenticatedProvider   // Provider<bool>
-currentUserClubIdProvider // Provider<String?> — clubId từ profile HLV/thành viên; null khi chưa vào CLB
-currentUserRegionIdProvider // Provider<String?> — regionId từ profile
+coachClubsProvider        // CLB có coachEmails chứa email đã xác minh, cộng CLB cũ coachUid == uid
+selectedClubIdProvider    // CLB HLV đang chọn, nhớ shared_preferences theo uid
+currentUserClubIdProvider // HLV: CLB đang chọn; thành viên: clubId trên hồ sơ
+currentUserRegionIdProvider // HLV: region của CLB đang chọn; thành viên: regionId trên hồ sơ
+currentUserClubNameProvider // tên CLB tương ứng currentUserClubIdProvider
 myClubMembershipProvider  // StreamProvider — club-members theo userId: none | pending | active
 effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ trên users/{uid}
 ```
@@ -101,6 +107,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 
 **Đã đăng nhập nhưng chưa có hồ sơ `users/{uid}`:**
 - `/onboarding` — Hoàn tất hồ sơ tài khoản (sau Google Sign-In hoặc tài khoản chưa có doc). Không chọn CLB.
+- HLV lần đầu: email nằm trong `coachEmails` và `emailVerified == true` thì tự tạo hồ sơ tối thiểu (`fullName` từ tên trong CLB, email, role `member_user`, `createdAt`) và bỏ qua `/onboarding`.
 
 **Thành viên (`member_user`):**
 - `/` — Lịch tập. Đã vào CLB: lịch công khai vùng + lịch nhóm. Chưa vào CLB / chờ duyệt: lịch công khai như khách + banner
@@ -110,26 +117,28 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
 **Huấn luyện viên (`coach`):**
-- `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa)
-- `/announcements` — Thông báo CLB (tạo/sửa/xóa)
-- `/coach/groups` — Quản lý nhóm CLB
-- `/coach/members` — Thành viên CLB
+- `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa trong CLB đang chọn)
+- `/announcements` — Thông báo CLB đang chọn (tạo/sửa/xóa)
+- `/coach/groups` — Quản lý nhóm CLB đang chọn
+- `/coach/members` — Thành viên CLB đang chọn
 - `/coach/registrations` — Duyệt đăng ký thành viên (pending `club-members`)
 - `/groups/pick` — Nhóm của tôi
-- `/profile` — Thông tin cá nhân (xem/sửa từng mục)
+- `/profile` — Thông tin cá nhân; mục Câu lạc bộ liệt kê mọi CLB đang đứng
+- Menu nhóm Câu lạc bộ: dòng `CLB đang chọn: <tên>` chỉ khi đứng từ 2 CLB
 
 **Quản trị viên (`admin`):**
 - `/` — Calendar view lịch tập (tạo/sửa/xóa session)
 - `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
 - `/register` — Danh sách đăng ký thành viên
-- `/admin/clubs` — Tạo CLB và tài khoản HLV (mật khẩu ngẫu nhiên, gửi email để HLV tự đặt mật khẩu)
+- `/admin/clubs` — Danh sách CLB (tên, khu vực, số HLV). Tạo CLB bằng sheet Tên + Khu vực, không tạo tài khoản Auth cho HLV
+- `/admin/clubs/:id` — Đổi tên/khu vực, thêm/sửa/gỡ HLV (kể cả đổi email), xoá CLB
 - `/admin/groups` — Quản lý nhóm
 - `/admin/club-members` — Thành viên CLB (toàn hệ thống)
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
 - `/fund` — Quản lý quỹ và học phí
 - `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
-Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút đóng, ô **Thư Viện Nhỏ Việt Nhật**, nhóm Chung / Câu lạc bộ / Quản lý hoặc Quản trị / Tài khoản (Thông tin cá nhân, Đăng xuất). Đã đăng nhập mà hồ sơ chưa tải xong vẫn hiện Tài khoản với Đăng xuất.
+Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút đóng, ô **Thư Viện Nhỏ Việt Nhật**, nhóm Chung / Câu lạc bộ / Quản lý hoặc Quản trị / Tài khoản (Thông tin cá nhân, Đăng xuất). Đã đăng nhập mà hồ sơ hoặc role chưa tải xong vẫn hiện Tài khoản với Đăng xuất.
 
 ### Form đăng ký tài khoản (`/signup`)
 
@@ -157,7 +166,7 @@ Bật khi `AppConfig.enableGoogleSignIn` (`ENABLE_GOOGLE_SIGN_IN=true` và `APP_
 1. Màn `/login`: nút **Đăng nhập bằng Google** (OutlinedButton) dưới form email/mật khẩu.
 2. Web: `FirebaseAuth.signInWithPopup(GoogleAuthProvider())`. Android/iOS: `google_sign_in` lấy idToken → `GoogleAuthProvider.credential` → `signInWithCredential`. User huỷ thì không hiện lỗi.
 3. Đăng xuất gọi thêm `GoogleSignIn.instance.signOut()` trên mobile.
-4. Nếu `users/{uid}` chưa tồn tại → `/onboarding`.
+4. Nếu `users/{uid}` chưa tồn tại → `/onboarding`, trừ HLV đã xác minh email nằm trong `coachEmails` (tự tạo hồ sơ tối thiểu).
 5. Onboarding dùng chung field/validation với `/signup` (tên điền sẵn từ Google, email chỉ đọc, không mật khẩu, không chọn CLB). Submit ghi `users/{uid}` role=`member_user`, không tạo `club-members`.
 6. Nếu email đã có trong `club-members` → thông báo "Email này đã có hồ sơ. Hãy đăng nhập bằng mật khẩu." rồi đăng xuất, không tạo trùng.
 
@@ -194,22 +203,25 @@ Các model sau có `clubId` và/hoặc `regionId` để phân quyền dữ liệ
 | `RegistrationModel` | `clubId?`, `clubName?` |
 | `ClubMemberModel` | `clubId` (existing) |
 
-Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ `currentUserClubIdProvider`/`currentUserRegionIdProvider`.
+Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ `currentUserClubIdProvider`/`currentUserRegionIdProvider` (CLB đang chọn). Sửa/xoá session, thông báo, nhóm của CLB khác CLB đang chọn bị chặn trên client.
 
-### Coach user doc (tạo khi admin tạo CLB)
+### Dữ liệu CLB và HLV
 
-```dart
-await AuthRepository().saveUserProfile(coachUid, {
-  'role': 'coach',
-  'clubId': clubId,           // Firestore doc ID của CLB
-  'clubName': '...',
-  'regionId': '...',
-  'regionName': '...',
-  'coachName': '...',
-  'coachEmail': '...',
-  'createdAt': Timestamp.fromDate(DateTime.now()),
-});
-```
+`clubs/{id}`:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `name`, `regionId`, `regionName` | Tên và khu vực |
+| `coaches` | `[{email, name}]` — email trim + lowercase, không trùng trong 1 CLB |
+| `coachEmails` | `[email]` — luôn ghi cùng `coaches` |
+| `coachEmail` / `coachName` / `coachUid` | Trường cũ, chỉ đọc. `ClubModel.fromFirestore` dựng 1 HLV nếu chưa có `coaches` |
+| `createdAt` | Thời điểm tạo |
+
+- 1 CLB có nhiều HLV, 1 HLV đứng nhiều CLB.
+- Không tạo tài khoản Auth / mật khẩu / email đặt mật khẩu khi thêm HLV.
+- Thêm/sửa/gỡ HLV dùng transaction. Lần đầu sửa danh sách HLV của CLB cũ thì ghi `coaches`/`coachEmails` và xoá 3 trường cũ.
+- Đổi tên/khu vực CLB cập nhật `clubName`/`regionId`/`regionName` trên `club-members` và `users` cùng `clubId`, batch tối đa 500 thao tác.
+- Quyền HLV theo `coachEmails` chỉ khi `emailVerified == true`. Gỡ khỏi CLB thì mất quyền ngay, không cần sửa `users/{uid}`.
 
 ---
 
@@ -222,7 +234,8 @@ await AuthRepository().saveUserProfile(coachUid, {
 | `sessions` | Public | Authenticated |
 | `groups` | Public | Authenticated |
 | `announcements` | Public | Authenticated |
-| `clubs` | Public | Authenticated |
+| `clubs` | Public | Authenticated. Document: `coaches[{email,name}]`, `coachEmails[]`; trường cũ `coachEmail`/`coachName`/`coachUid` chỉ đọc |
+| `users` | Authenticated | Create: chính chủ; Update: auth. Hồ sơ HLV mới: role `member_user` |
 | `club-members` | Authenticated | Create: public, Update/Delete: auth |
 | `registrations` | Authenticated | Create: public, Update/Delete: auth | ⚠️ Legacy — không còn dùng cho luồng đăng ký mới |
 

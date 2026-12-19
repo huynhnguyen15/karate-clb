@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_provider.dart';
 import 'club_member_model.dart';
 import 'club_member_repository.dart';
 import 'club_model.dart';
 import 'club_repository.dart';
+import 'coach_access.dart';
 
 final clubRepositoryProvider = Provider<ClubRepository>((ref) {
   return ClubRepository();
@@ -12,6 +14,11 @@ final clubRepositoryProvider = Provider<ClubRepository>((ref) {
 
 final clubsStreamProvider = StreamProvider<List<ClubModel>>((ref) {
   return ref.watch(clubRepositoryProvider).clubsStream();
+});
+
+final clubByIdProvider =
+    StreamProvider.family<ClubModel?, String>((ref, clubId) {
+  return ref.watch(clubRepositoryProvider).clubStream(clubId);
 });
 
 final clubMemberRepositoryProvider = Provider<ClubMemberRepository>((ref) {
@@ -84,4 +91,94 @@ final effectiveClubMembershipProvider = Provider<MyClubMembership>((ref) {
     );
   }
   return streamed ?? MyClubMembership.none;
+});
+
+/// True khi đã biết danh sách CLB HLV (clubs đã load, hoặc chưa đăng nhập).
+final coachClubsReadyProvider = Provider<bool>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return true;
+  final clubsAsync = ref.watch(clubsStreamProvider);
+  return clubsAsync.hasValue || clubsAsync.hasError;
+});
+
+/// CLB mà user hiện tại đứng HLV.
+final coachClubsProvider = Provider<List<ClubModel>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return const [];
+  final clubs = ref.watch(clubsStreamProvider).valueOrNull ?? const <ClubModel>[];
+  return clubsManagedByCoach(
+    clubs: clubs,
+    uid: user.uid,
+    email: user.email,
+    emailVerified: user.emailVerified,
+  );
+});
+
+const _kSelectedClubPrefPrefix = 'selected_club_id_';
+
+class SelectedClubIdNotifier extends StateNotifier<String?> {
+  SelectedClubIdNotifier(this.uid) : super(null) {
+    _load();
+  }
+
+  final String? uid;
+
+  String? get _prefKey {
+    final id = uid;
+    if (id == null || id.isEmpty) return null;
+    return '$_kSelectedClubPrefPrefix$id';
+  }
+
+  Future<void> _load() async {
+    final key = _prefKey;
+    if (key == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    state = prefs.getString(key);
+  }
+
+  Future<void> select(String clubId) async {
+    state = clubId;
+    final key = _prefKey;
+    if (key == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, clubId);
+  }
+
+  Future<void> ensureValid(List<String> clubIds) async {
+    final next = resolveSelectedClubId(clubIds: clubIds, storedId: state);
+    if (next == null) {
+      if (state != null) state = null;
+      return;
+    }
+    if (state != next) {
+      await select(next);
+    }
+  }
+}
+
+final selectedClubIdPrefProvider =
+    StateNotifierProvider<SelectedClubIdNotifier, String?>((ref) {
+  final uid = ref.watch(currentUidProvider);
+  return SelectedClubIdNotifier(uid);
+});
+
+/// CLB HLV đang chọn (đã đối chiếu với danh sách hiện tại).
+final selectedClubIdProvider = Provider<String?>((ref) {
+  final clubs = ref.watch(coachClubsProvider);
+  final stored = ref.watch(selectedClubIdPrefProvider);
+  return resolveSelectedClubId(
+    clubIds: clubs.map((c) => c.id).toList(),
+    storedId: stored,
+  );
+});
+
+final selectedCoachClubProvider = Provider<ClubModel?>((ref) {
+  final id = ref.watch(selectedClubIdProvider);
+  if (id == null) return null;
+  final clubs = ref.watch(coachClubsProvider);
+  for (final club in clubs) {
+    if (club.id == id) return club;
+  }
+  return null;
 });
