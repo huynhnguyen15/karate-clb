@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -455,56 +454,23 @@ class ProfileScreen extends ConsumerWidget {
       void Function(String?) setError,
     ) builder,
   }) {
-    final locked = ValueNotifier(false);
-    final navigator = Navigator.of(context);
-    final localizations = MaterialLocalizations.of(context);
-    return navigator
-        .push<void>(
-          _ProfileEditSheetRoute(
-            builder: (sheetContext) {
-              return _EditSheetScaffold(
-                title: title,
-                locked: locked,
-                builder: builder,
-              );
-            },
-            locked: locked,
-            capturedThemes: InheritedTheme.capture(
-              from: context,
-              to: navigator.context,
-            ),
-            isScrollControlled: true,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            barrierLabel: localizations.scrimLabel,
-            barrierOnTapHint: localizations.scrimOnTapHint(
-              localizations.bottomSheetLabel,
-            ),
-            modalBarrierColor:
-                Theme.of(context).bottomSheetTheme.modalBarrierColor,
-          ),
-        )
-        .whenComplete(locked.dispose);
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      isDismissible: false,
+      showDragHandle: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return _EditSheetScaffold(
+          title: title,
+          builder: builder,
+        );
+      },
+    );
   }
-}
-
-class _ProfileEditSheetRoute<T> extends ModalBottomSheetRoute<T> {
-  _ProfileEditSheetRoute({
-    required super.builder,
-    required this.locked,
-    super.capturedThemes,
-    super.isScrollControlled,
-    super.shape,
-    super.barrierLabel,
-    super.barrierOnTapHint,
-    super.modalBarrierColor,
-  });
-
-  final ValueNotifier<bool> locked;
-
-  @override
-  bool get barrierDismissible => !locked.value;
 }
 
 class _ClubField extends StatelessWidget {
@@ -676,7 +642,6 @@ class _ValueBlock extends StatelessWidget {
 
 class _EditSheetScaffold extends StatefulWidget {
   final String title;
-  final ValueNotifier<bool> locked;
   final Widget Function(
     BuildContext sheetContext,
     GlobalKey<FormState> formKey,
@@ -688,7 +653,6 @@ class _EditSheetScaffold extends StatefulWidget {
 
   const _EditSheetScaffold({
     required this.title,
-    required this.locked,
     required this.builder,
   });
 
@@ -704,8 +668,6 @@ class _EditSheetScaffoldState extends State<_EditSheetScaffold> {
   void _setSaving(bool value) {
     if (!mounted) return;
     setState(() => _saving = value);
-    widget.locked.value = value;
-    ModalRoute.of(context)?.changedInternalState();
   }
 
   void _setError(String? value) {
@@ -715,78 +677,40 @@ class _EditSheetScaffoldState extends State<_EditSheetScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final sheet = Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              widget.title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            widget.builder(
-              context,
-              _formKey,
-              _saving,
-              _setSaving,
-              _error,
-              _setError,
-            ),
-          ],
-        ),
-      ),
-    );
-
     return PopScope(
       canPop: !_saving,
-      child: _saving ? _BlockSheetDrag(child: sheet) : sheet,
-    );
-  }
-}
-
-class _BlockSheetDrag extends StatelessWidget {
-  final Widget child;
-  const _BlockSheetDrag({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
-      gestures: <Type, GestureRecognizerFactory>{
-        VerticalDragGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
-          VerticalDragGestureRecognizer.new,
-          (instance) {
-            instance
-              ..onStart = (_) {}
-              ..onUpdate = (_) {}
-              ..onEnd = (_) {};
-          },
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
         ),
-      },
-      child: child,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.title,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              widget.builder(
+                context,
+                _formKey,
+                _saving,
+                _setSaving,
+                _error,
+                _setError,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

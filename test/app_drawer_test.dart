@@ -95,9 +95,6 @@ void main() {
       ],
     );
 
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-
     await tester.pumpWidget(
       ProviderScope(
         overrides: overrides,
@@ -141,114 +138,130 @@ void main() {
   }
 
   testWidgets('menu khách 320x568 không overflow', (tester) async {
-    await pumpDrawer(
-      tester,
-      overrides: [
-        isGuestProvider.overrideWithValue(true),
-        isAdminProvider.overrideWithValue(false),
-        isCoachProvider.overrideWithValue(false),
-        isMemberProvider.overrideWithValue(false),
-        userProfileProvider.overrideWith((ref) => Stream.value(null)),
-        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
-      ],
-    );
-
-    expectNoOverflow(tester);
-    expect(find.text('KaFINIT'), findsOneWidget);
-    await expectMenuItem(tester, 'Đăng nhập / Đăng ký');
-    expect(find.text('Đăng xuất'), findsNothing);
-    expect(find.text('Thông tin cá nhân'), findsNothing);
-    expect(find.text('0.0.1'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpDrawer(
+        tester,
+        overrides: [
+          isGuestProvider.overrideWithValue(true),
+          isAdminProvider.overrideWithValue(false),
+          isCoachProvider.overrideWithValue(false),
+          isMemberProvider.overrideWithValue(false),
+          userProfileProvider.overrideWith((ref) => Stream.value(null)),
+          effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        ],
+      );
+      expectNoOverflow(tester);
+      expect(find.text('KaFINIT'), findsOneWidget);
+      await expectMenuItem(tester, 'Đăng nhập / Đăng ký');
+      expect(find.text('Đăng xuất'), findsNothing);
+      expect(find.text('Thông tin cá nhân'), findsNothing);
+      expect(find.text('0.0.1'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('menu thành viên chưa vào CLB 320x568 không overflow',
       (tester) async {
-    await pumpDrawer(
-      tester,
-      overrides: [
-        isGuestProvider.overrideWithValue(false),
-        isAdminProvider.overrideWithValue(false),
-        isCoachProvider.overrideWithValue(false),
-        isMemberProvider.overrideWithValue(true),
-        userProfileProvider.overrideWith(
-          (ref) => Stream.value({
-            'role': 'member_user',
-            'fullName': 'Nguyễn Văn A',
-          }),
-        ),
-        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
-      ],
-    );
-
-    expectNoOverflow(tester);
-    expect(find.text('KaFINIT'), findsOneWidget);
-    expect(find.text('Chưa vào CLB'), findsOneWidget);
-    await expectMenuItem(tester, 'Đăng ký vào CLB');
-    await expectMenuItem(tester, 'Thông tin cá nhân');
-    await expectMenuItem(tester, 'Đăng xuất');
-    expect(find.text('Nguyễn Văn A'), findsNothing);
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpDrawer(
+        tester,
+        overrides: [
+          isGuestProvider.overrideWithValue(false),
+          isAdminProvider.overrideWithValue(false),
+          isCoachProvider.overrideWithValue(false),
+          isMemberProvider.overrideWithValue(true),
+          userProfileProvider.overrideWith(
+            (ref) => Stream.value({
+              'role': 'member_user',
+              'fullName': 'Nguyễn Văn A',
+            }),
+          ),
+          effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        ],
+      );
+      expectNoOverflow(tester);
+      expect(find.text('KaFINIT'), findsOneWidget);
+      expect(find.text('Chưa vào CLB'), findsOneWidget);
+      await expectMenuItem(tester, 'Đăng ký vào CLB');
+      await expectMenuItem(tester, 'Thông tin cá nhân');
+      await expectMenuItem(tester, 'Đăng xuất');
+      expect(find.text('Nguyễn Văn A'), findsNothing);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('menu thành viên đã vào CLB 320x568 không overflow',
       (tester) async {
-    await pumpDrawer(
-      tester,
-      overrides: [
-        isGuestProvider.overrideWithValue(false),
-        isAdminProvider.overrideWithValue(false),
-        isCoachProvider.overrideWithValue(false),
-        isMemberProvider.overrideWithValue(true),
-        userProfileProvider.overrideWith(
-          (ref) => Stream.value({
-            'role': 'member_user',
-            'fullName': 'Nguyễn Văn A',
-            'clubName': 'CLB Karate Tokyo',
-            'clubId': 'tokyo',
-          }),
-        ),
-        effectiveClubMembershipProvider.overrideWithValue(
-          const MyClubMembership(
-            status: ClubMembershipStatus.active,
-            clubName: 'CLB Karate Tokyo',
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpDrawer(
+        tester,
+        overrides: [
+          isGuestProvider.overrideWithValue(false),
+          isAdminProvider.overrideWithValue(false),
+          isCoachProvider.overrideWithValue(false),
+          isMemberProvider.overrideWithValue(true),
+          userProfileProvider.overrideWith(
+            (ref) => Stream.value({
+              'role': 'member_user',
+              'fullName': 'Nguyễn Văn A',
+              'clubName': 'CLB Karate Tokyo',
+              'clubId': 'tokyo',
+            }),
           ),
-        ),
-      ],
-    );
-
-    expectNoOverflow(tester);
-    expect(find.text('CLB Karate Tokyo'), findsOneWidget);
-    await expectMenuItem(tester, 'Nhóm của tôi');
-    expect(find.text('Đăng ký vào CLB'), findsNothing);
-    await expectMenuItem(tester, 'Thông tin cá nhân');
-    await expectMenuItem(tester, 'Đăng xuất');
+          effectiveClubMembershipProvider.overrideWithValue(
+            const MyClubMembership(
+              status: ClubMembershipStatus.active,
+              clubName: 'CLB Karate Tokyo',
+            ),
+          ),
+        ],
+      );
+      expectNoOverflow(tester);
+      expect(find.text('CLB Karate Tokyo'), findsOneWidget);
+      await expectMenuItem(tester, 'Nhóm của tôi');
+      expect(find.text('Đăng ký vào CLB'), findsNothing);
+      await expectMenuItem(tester, 'Thông tin cá nhân');
+      await expectMenuItem(tester, 'Đăng xuất');
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('menu admin 320x568 không overflow', (tester) async {
-    await pumpDrawer(
-      tester,
-      overrides: [
-        isGuestProvider.overrideWithValue(false),
-        isAdminProvider.overrideWithValue(true),
-        isCoachProvider.overrideWithValue(false),
-        isMemberProvider.overrideWithValue(false),
-        userProfileProvider.overrideWith(
-          (ref) => Stream.value({
-            'role': 'admin',
-            'fullName': 'Admin User',
-          }),
-        ),
-        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
-      ],
-    );
-
-    expectNoOverflow(tester);
-    expect(find.text('KaFINIT'), findsOneWidget);
-    expect(find.text('Quản trị viên'), findsOneWidget);
-    await expectMenuItem(tester, 'Quản lý CLB');
-    await expectMenuItem(tester, 'Danh sách đăng ký');
-    await expectMenuItem(tester, 'Thông tin cá nhân');
-    expect(find.text('Admin User'), findsNothing);
-    await expectMenuItem(tester, 'Đăng xuất');
+    final semantics = tester.ensureSemantics();
+    try {
+      await pumpDrawer(
+        tester,
+        overrides: [
+          isGuestProvider.overrideWithValue(false),
+          isAdminProvider.overrideWithValue(true),
+          isCoachProvider.overrideWithValue(false),
+          isMemberProvider.overrideWithValue(false),
+          userProfileProvider.overrideWith(
+            (ref) => Stream.value({
+              'role': 'admin',
+              'fullName': 'Admin User',
+            }),
+          ),
+          effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        ],
+      );
+      expectNoOverflow(tester);
+      expect(find.text('KaFINIT'), findsOneWidget);
+      expect(find.text('Quản trị viên'), findsOneWidget);
+      await expectMenuItem(tester, 'Quản lý CLB');
+      await expectMenuItem(tester, 'Danh sách đăng ký');
+      await expectMenuItem(tester, 'Thông tin cá nhân');
+      expect(find.text('Admin User'), findsNothing);
+      await expectMenuItem(tester, 'Đăng xuất');
+    } finally {
+      semantics.dispose();
+    }
   });
 
   test('displayVersion bỏ hậu tố -dev', () {
