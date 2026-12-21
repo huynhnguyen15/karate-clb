@@ -7,12 +7,51 @@ import '../../shared/widgets/profile_edit.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import '../auth/account_profile_validators.dart';
 import 'chiho_constants.dart';
+import 'club_member_model.dart';
 import 'club_model.dart';
 import 'club_provider.dart';
 import 'club_repository.dart';
 
 const kLegacyCoachVerifyNote =
     'HLV cần đăng nhập bằng Google hoặc xác minh email để giữ quyền';
+
+const kCoachVerifiedLoginNote =
+    'HLV cần đăng nhập bằng email đã xác minh (Google hoặc email đã xác minh) để có quyền HLV.';
+
+enum _AddCoachMethod { fromMembers, email }
+
+/// Thành viên ACTIVE của CLB, chưa là HLV, khớp tìm theo tên/email.
+List<ClubMemberModel> filterCoachMemberCandidates({
+  required Iterable<ClubMemberModel> members,
+  required String clubId,
+  required Iterable<String> coachEmails,
+  String query = '',
+}) {
+  final existing = coachEmails
+      .map(normalizeCoachEmail)
+      .where((email) => email.isNotEmpty)
+      .toSet();
+  final q = query.trim().toLowerCase();
+  final result = <ClubMemberModel>[];
+  for (final member in members) {
+    if (member.clubId != clubId) continue;
+    if (member.status != 'active') continue;
+    final email = normalizeCoachEmail(member.memberEmail);
+    if (email.isEmpty || existing.contains(email)) continue;
+    if (q.isNotEmpty) {
+      final name = member.memberName.toLowerCase();
+      final rawEmail = member.memberEmail.toLowerCase();
+      if (!name.contains(q) && !email.contains(q) && !rawEmail.contains(q)) {
+        continue;
+      }
+    }
+    result.add(member);
+  }
+  result.sort(
+    (a, b) => a.memberName.toLowerCase().compareTo(b.memberName.toLowerCase()),
+  );
+  return result;
+}
 
 class AdminClubDetailScreen extends ConsumerWidget {
   final String clubId;
@@ -220,6 +259,65 @@ class AdminClubDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     ClubModel club,
   ) async {
+    final method = await showModalBottomSheet<_AddCoachMethod>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Thêm huấn luyện viên',
+                  style: Theme.of(sheetContext)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(
+                    sheetContext,
+                    _AddCoachMethod.fromMembers,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: const Text('Chọn từ thành viên CLB'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () =>
+                      Navigator.pop(sheetContext, _AddCoachMethod.email),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: const Text('Nhập email'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!context.mounted || method == null) return;
+    if (method == _AddCoachMethod.email) {
+      await _addCoachByEmail(context, ref, club);
+      return;
+    }
+    await _addCoachFromMembers(context, club);
+  }
+
+  Future<void> _addCoachByEmail(
+    BuildContext context,
+    WidgetRef ref,
+    ClubModel club,
+  ) async {
     await showProfileEditSheet(
       context: context,
       title: 'Thêm huấn luyện viên',
@@ -245,6 +343,27 @@ class AdminClubDetailScreen extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Future<void> _addCoachFromMembers(
+    BuildContext context,
+    ClubModel club,
+  ) async {
+    final added = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return _CoachMemberPickerSheet(club: club);
+      },
+    );
+    if (added == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã lưu')),
+      );
+    }
   }
 
   Future<void> _editCoach(
@@ -615,6 +734,224 @@ class _ClubRegionEditorState extends State<_ClubRegionEditor> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CoachMemberPickerSheet extends ConsumerStatefulWidget {
+  final ClubModel club;
+
+  const _CoachMemberPickerSheet({required this.club});
+
+  @override
+  ConsumerState<_CoachMemberPickerSheet> createState() =>
+      _CoachMemberPickerSheetState();
+}
+
+class _CoachMemberPickerSheetState
+    extends ConsumerState<_CoachMemberPickerSheet> {
+  final _searchCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectMember(ClubMemberModel member) async {
+    if (_saving) return;
+    final name = member.memberName.trim().isEmpty
+        ? member.memberEmail.trim()
+        : member.memberName.trim();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Thêm huấn luyện viên?'),
+        content: Text('Thêm $name làm HLV của ${widget.club.name}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Huỷ'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Thêm'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(clubRepositoryProvider).addCoach(
+            clubId: widget.club.id,
+            name: member.memberName.trim().isEmpty
+                ? member.memberEmail.trim()
+                : member.memberName.trim(),
+            email: normalizeCoachEmail(member.memberEmail),
+          );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = _clubError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final membersAsync =
+        ref.watch(clubMembersStreamProvider(widget.club.id));
+    final maxHeight = MediaQuery.of(context).size.height * 0.75;
+
+    return PopScope(
+      canPop: !_saving,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: SizedBox(
+          height: maxHeight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Chọn từ thành viên CLB',
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _searchCtrl,
+                enabled: !_saving,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Tìm theo tên hoặc email',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchCtrl.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: _saving
+                              ? null
+                              : () {
+                                  _searchCtrl.clear();
+                                  setState(() {});
+                                },
+                        )
+                      : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              Expanded(
+                child: membersAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => StreamErrorView(error: e),
+                  data: (members) {
+                    final eligible = filterCoachMemberCandidates(
+                      members: members,
+                      clubId: widget.club.id,
+                      coachEmails: widget.club.coachEmails,
+                    );
+                    if (eligible.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Chưa có thành viên đã duyệt',
+                                style: theme.textTheme.bodyMedium,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Có thể thêm HLV bằng cách nhập email.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final visible = filterCoachMemberCandidates(
+                      members: members,
+                      clubId: widget.club.id,
+                      coachEmails: widget.club.coachEmails,
+                      query: _searchCtrl.text,
+                    );
+                    if (visible.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'Không tìm thấy thành viên',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (context, index) {
+                        final member = visible[index];
+                        final name = member.memberName.trim().isEmpty
+                            ? member.memberEmail
+                            : member.memberName;
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(name),
+                          subtitle: Text(member.memberEmail),
+                          enabled: !_saving,
+                          onTap: () => _selectMember(member),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                kCoachVerifiedLoginNote,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _saving ? null : () => Navigator.pop(context),
+                child: const Text('Huỷ'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

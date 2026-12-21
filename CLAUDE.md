@@ -131,7 +131,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
 - `/register` — Danh sách đăng ký thành viên
 - `/admin/clubs` — Danh sách CLB (tên, khu vực, số HLV). Tạo CLB bằng sheet Tên + Khu vực, không tạo tài khoản Auth cho HLV
-- `/admin/clubs/:id` — Đổi tên/khu vực, thêm/sửa/gỡ HLV (kể cả đổi email), xoá CLB
+- `/admin/clubs/:id` — Đổi tên/khu vực, thêm HLV từ thành viên đã duyệt của CLB hoặc nhập email, sửa/gỡ HLV (kể cả đổi email), xoá CLB. Chọn từ thành viên: `club-members` status=`active` của CLB đó (`clubMembersStreamProvider`), ẩn email đã có trong `coachEmails`; xác nhận rồi gọi `addCoach` (email trim + lowercase, tên lấy `memberName`)
 - `/admin/groups` — Quản lý nhóm
 - `/admin/club-members` — Thành viên CLB (toàn hệ thống)
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
@@ -231,6 +231,7 @@ Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ 
 
 - 1 CLB có nhiều HLV, 1 HLV đứng nhiều CLB.
 - Không tạo tài khoản Auth / mật khẩu / email đặt mật khẩu khi thêm HLV.
+- Admin thêm HLV từ `/admin/clubs/:id`: chọn thành viên đã duyệt của CLB hoặc nhập email. Cả hai cách ghi bằng `addCoach`.
 - Thêm/sửa/gỡ HLV dùng transaction. Lần đầu sửa danh sách HLV của CLB cũ thì ghi `coaches`/`coachEmails` và xoá 3 trường cũ.
 - Đổi tên/khu vực CLB cập nhật `clubName`/`regionId`/`regionName` trên `club-members` và `users` cùng `clubId`, batch tối đa 500 thao tác.
 - Quyền HLV theo `coachEmails` chỉ khi `emailVerified == true`. Gỡ khỏi CLB thì mất quyền ngay, không cần sửa `users/{uid}`.
