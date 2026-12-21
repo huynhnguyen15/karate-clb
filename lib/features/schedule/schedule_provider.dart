@@ -14,12 +14,18 @@ final sessionsStreamProvider = StreamProvider<List<SessionModel>>((ref) {
   return ref.watch(scheduleRepositoryProvider).sessionsStream();
 });
 
+/// Ngày lịch, giờ 00:00. Dùng year/month/day của chính DateTime
+/// (ô lịch table_calendar là UTC date-only; buổi tập Firestore là local).
+DateTime sessionDayKey(DateTime date) {
+  return DateTime(date.year, date.month, date.day);
+}
+
 // Sessions grouped by date (day only, time zeroed) for calendar markers
 final sessionsByDateProvider = Provider<Map<DateTime, List<SessionModel>>>((ref) {
   final sessions = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
   final map = <DateTime, List<SessionModel>>{};
   for (final s in sessions) {
-    final day = DateTime(s.date.year, s.date.month, s.date.day);
+    final day = sessionDayKey(s.date);
     map.putIfAbsent(day, () => []).add(s);
   }
   return map;
@@ -63,7 +69,7 @@ final filteredSessionsByDateProvider =
   final sessions = ref.watch(filteredSessionsProvider);
   final map = <DateTime, List<SessionModel>>{};
   for (final s in sessions) {
-    final day = DateTime(s.date.year, s.date.month, s.date.day);
+    final day = sessionDayKey(s.date);
     map.putIfAbsent(day, () => []).add(s);
   }
   return map;
@@ -76,6 +82,5 @@ final selectedDayProvider = StateProvider<DateTime>((ref) => DateTime.now());
 final selectedDaySessionsProvider = Provider<List<SessionModel>>((ref) {
   final selected = ref.watch(selectedDayProvider);
   final byDate = ref.watch(filteredSessionsByDateProvider);
-  final key = DateTime(selected.year, selected.month, selected.day);
-  return byDate[key] ?? [];
+  return byDate[sessionDayKey(selected)] ?? [];
 });

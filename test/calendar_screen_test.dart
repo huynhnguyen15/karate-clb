@@ -1,6 +1,7 @@
 import 'package:clb_app/core/theme/app_theme.dart';
 import 'package:clb_app/features/announcements/announcement_provider.dart';
 import 'package:clb_app/features/auth/auth_provider.dart';
+import 'package:clb_app/features/clubs/club_model.dart';
 import 'package:clb_app/features/clubs/club_provider.dart';
 import 'package:clb_app/features/groups/group_provider.dart';
 import 'package:clb_app/features/schedule/calendar_screen.dart';
@@ -23,6 +24,7 @@ SessionModel _sessionOn(DateTime day) {
     location: 'Sàn gỗ Kami Nakazato',
     notes: '',
     clubName: 'Akabane',
+    clubId: 'akabane',
     clubColorValue: 0xFFC8102E,
     groupIds: const ['all'],
     createdAt: day,
@@ -79,6 +81,19 @@ void main() {
           sessionsStreamProvider.overrideWith(
             (ref) => Stream.value(sessions),
           ),
+          clubsStreamProvider.overrideWith(
+            (ref) => Stream.value([
+              ClubModel(
+                id: 'akabane',
+                name: 'Akabane',
+                regionId: 'kanto',
+                regionName: 'Kanto',
+                coaches: const [],
+                coachEmails: const [],
+                createdAt: DateTime(2024, 1, 1),
+              ),
+            ]),
+          ),
           authStateProvider.overrideWith((ref) => Stream.value(null)),
           userProfileProvider.overrideWith((ref) => Stream.value(null)),
           isGuestProvider.overrideWithValue(guest),
@@ -105,7 +120,7 @@ void main() {
   }
 
   testWidgets('khách mở lịch thấy buổi tập và giờ trên ô ngày', (tester) async {
-    final today = DateTime.now();
+    final today = sessionDayKey(DateTime.now());
     await pumpCalendar(tester, sessions: [_sessionOn(today)]);
 
     expect(find.text('Lịch tập'), findsOneWidget);
@@ -119,7 +134,7 @@ void main() {
   });
 
   testWidgets('ô ngày có buổi tập hiện giờ bắt đầu', (tester) async {
-    final day = DateTime.now();
+    final day = sessionDayKey(DateTime.now());
     await pumpCalendar(
       tester,
       sessions: [_sessionOn(day)],

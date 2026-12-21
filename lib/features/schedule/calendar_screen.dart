@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_tokens.dart';
 import '../announcements/announcement_provider.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
 import '../clubs/coach_invite_banner.dart';
 import 'schedule_provider.dart';
@@ -32,8 +33,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   void initState() {
     super.initState();
-    _focusedDay = DateTime.now();
-    _selectedDay = DateTime.now();
+    final now = DateTime.now();
+    _focusedDay = now;
+    _selectedDay = now;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(selectedDayProvider.notifier).state = sessionDayKey(now);
+    });
   }
 
   void _shiftMonth(int delta) {
@@ -53,7 +59,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final sessionsByDate = ref.watch(filteredSessionsByDateProvider);
     final selectedSessions = ref.watch(selectedDaySessionsProvider);
     final upcoming = _upcomingSessions(ref.watch(filteredSessionsProvider));
-    final monthClubs = _clubsInMonth(sessionsByDate, _focusedDay);
+    final clubs =
+        ref.watch(clubsStreamProvider).valueOrNull ?? const <ClubModel>[];
+    final monthClubs = _clubsInMonth(sessionsByDate, _focusedDay, clubs);
     final announcements = ref.watch(filteredAnnouncementsProvider);
     final latestAnnouncement =
         announcements.isEmpty ? null : announcements.first;
@@ -81,8 +89,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       body: sessionsAsync.when(
         loading: () => const LoadingWidget(),
         error: (e, _) => StreamErrorView(error: e),
-        data: (_) => LayoutBuilder(
-          builder: (context, constraints) {
+        data: (_) => Builder(
+          builder: (context) {
             const dowHeight = 28.0;
             final calendarColumn = Column(
               children: [
@@ -113,10 +121,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         startingDayOfWeek: StartingDayOfWeek.monday,
                         headerVisible: false,
                         daysOfWeekHeight: dowHeight,
-                        rowHeight: wide
-                            ? 78
-                            : ((constraints.maxHeight - 220) / 6)
-                                .clamp(52.0, 72.0),
+                        sixWeekMonthsEnforced: false,
+                        rowHeight: wide ? 78 : 56,
                         selectedDayPredicate: (day) =>
                             isSameDay(_selectedDay, day),
                         onPageChanged: (focused) {
@@ -128,7 +134,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             _focusedDay = focused;
                           });
                           ref.read(selectedDayProvider.notifier).state =
-                              selected;
+                              sessionDayKey(selected);
                         },
                         calendarStyle: const CalendarStyle(
                           cellMargin: EdgeInsets.zero,
@@ -139,13 +145,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           dowBuilder: (context, day) =>
                               _WeekdayLabel(day: day),
                           prioritizedBuilder: (context, day, focused) {
-                            final key = DateTime(
-                              day.year,
-                              day.month,
-                              day.day,
-                            );
                             final daySessions = [
-                              ...(sessionsByDate[key] ?? const <SessionModel>[]),
+                              ...(sessionsByDate[sessionDayKey(day)] ??
+                                  const <SessionModel>[]),
                             ]..sort(
                                 (a, b) => a.startTime.compareTo(b.startTime),
                               );
@@ -154,6 +156,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               inMonth: day.month == focused.month,
                               selected: isSameDay(day, _selectedDay),
                               today: isSameDay(day, DateTime.now()),
+                              compact: !wide,
                               sessions: daySessions,
                             );
                           },
@@ -211,15 +214,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 }
 
 List<SessionModel> _upcomingSessions(List<SessionModel> sessions) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
+  final today = sessionDayKey(DateTime.now());
   final upcoming = sessions.where((session) {
-    final day = DateTime(
-      session.date.year,
-      session.date.month,
-      session.date.day,
-    );
-    return !day.isBefore(today);
+    return !sessionDayKey(session.date).isBefore(today);
   }).toList()
     ..sort((a, b) {
       final byDate = a.date.compareTo(b.date);
@@ -232,22 +229,55 @@ List<SessionModel> _upcomingSessions(List<SessionModel> sessions) {
 List<({String name, Color color})> _clubsInMonth(
   Map<DateTime, List<SessionModel>> byDate,
   DateTime month,
+  List<ClubModel> clubs,
 ) {
+  final clubsById = {for (final club in clubs) club.id: club};
+  final clubsByName = {
+    for (final club in clubs) club.name.trim().toLowerCase(): club,
+  };
   final seen = <String>{};
-  final clubs = <({String name, Color color})>[];
+  final legend = <({String name, Color color})>[];
   for (final entry in byDate.entries) {
     if (entry.key.year != month.year || entry.key.month != month.month) {
       continue;
     }
     for (final session in entry.value) {
-      final name =
-          session.clubName.trim().isEmpty ? 'CLB' : session.clubName.trim();
-      if (seen.add(name)) {
-        clubs.add((name: name, color: session.clubColor));
+      final resolved = _resolveLegendClub(session, clubsById, clubsByName);
+      if (seen.add(resolved.id)) {
+        legend.add((name: resolved.name, color: session.clubColor));
       }
     }
   }
-  return clubs;
+  return legend;
+}
+
+({String id, String name}) _resolveLegendClub(
+  SessionModel session,
+  Map<String, ClubModel> clubsById,
+  Map<String, ClubModel> clubsByName,
+) {
+  final clubId = session.clubId?.trim() ?? '';
+  if (clubId.isNotEmpty) {
+    final club = clubsById[clubId];
+    final catalogName = club?.name.trim() ?? '';
+    final fallback = session.clubName.trim();
+    return (
+      id: clubId,
+      name: catalogName.isNotEmpty
+          ? catalogName
+          : (fallback.isEmpty ? 'CLB' : fallback),
+    );
+  }
+
+  final sessionName = session.clubName.trim();
+  final matched = clubsByName[sessionName.toLowerCase()];
+  if (matched != null) {
+    return (id: matched.id, name: matched.name);
+  }
+  return (
+    id: 'name:${sessionName.toLowerCase()}',
+    name: sessionName.isEmpty ? 'CLB' : sessionName,
+  );
 }
 
 String _weekdayDateLabel(DateTime day) {
@@ -379,6 +409,7 @@ class _DayCell extends StatelessWidget {
   final bool inMonth;
   final bool selected;
   final bool today;
+  final bool compact;
   final List<SessionModel> sessions;
 
   const _DayCell({
@@ -386,6 +417,7 @@ class _DayCell extends StatelessWidget {
     required this.inMonth,
     required this.selected,
     required this.today,
+    required this.compact,
     required this.sessions,
   });
 
@@ -394,7 +426,7 @@ class _DayCell extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final sunday = day.weekday == DateTime.sunday;
-        final roomy = constraints.maxWidth >= 78;
+        final roomy = !compact && constraints.maxWidth >= 78;
         final numberColor = today
             ? AppTokens.onPrimary
             : !inMonth
@@ -402,31 +434,41 @@ class _DayCell extends StatelessWidget {
                 : sunday
                     ? AppTokens.primary
                     : AppTokens.ink;
-        final visible = sessions.take(2).toList();
+        final visible = sessions.take(compact ? 1 : 2).toList();
         final extra = sessions.length - visible.length;
 
         return Padding(
-          padding: const EdgeInsets.all(2),
+          padding: const EdgeInsets.symmetric(horizontal: 1),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: today ? AppTokens.ink : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
               border: selected
                   ? Border.all(color: AppTokens.primary, width: 2)
                   : null,
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(2, 4, 2, 2),
+              padding: const EdgeInsets.symmetric(horizontal: 1),
               child: ClipRect(
                 child: Column(
                   children: [
-                    Text(
-                      '${day.day}',
-                      style: TextStyle(
-                        color: numberColor,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        height: 1,
+                    Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: today
+                          ? const BoxDecoration(
+                              color: AppTokens.ink,
+                              shape: BoxShape.circle,
+                            )
+                          : null,
+                      child: Text(
+                        '${day.day}',
+                        style: TextStyle(
+                          color: numberColor,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          height: 1,
+                        ),
                       ),
                     ),
                     for (final session in visible)
@@ -434,8 +476,8 @@ class _DayCell extends StatelessWidget {
                     if (extra > 0)
                       Text(
                         '+$extra',
-                        style: TextStyle(
-                          color: today ? AppTokens.onPrimary : AppTokens.ink2,
+                        style: const TextStyle(
+                          color: AppTokens.ink2,
                           fontSize: AppTokens.chipTime,
                           fontWeight: FontWeight.w700,
                           height: 1.1,
@@ -465,8 +507,8 @@ class _SessionChip extends StatelessWidget {
         : session.startTime;
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 3),
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      margin: const EdgeInsets.only(top: 1),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       decoration: BoxDecoration(
         color: session.clubColor,
         borderRadius: BorderRadius.circular(6),
@@ -756,6 +798,7 @@ class SessionAgendaCard extends StatelessWidget {
           ),
           child: IntrinsicHeight(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
                   width: 4,
@@ -769,6 +812,7 @@ class SessionAgendaCard extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SizedBox(
                           width: 56,
@@ -807,7 +851,8 @@ class SessionAgendaCard extends StatelessWidget {
                                   color: AppTokens.ink,
                                 ),
                               ),
-                              if (dateBit.isNotEmpty)
+                              if (dateBit.isNotEmpty) ...[
+                                const SizedBox(height: 2),
                                 Text(
                                   dateBit,
                                   style: const TextStyle(
@@ -815,33 +860,31 @@ class SessionAgendaCard extends StatelessWidget {
                                     color: AppTokens.ink2,
                                   ),
                                 ),
+                              ],
+                              if (session.clubName.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTokens.redSoft,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    session.clubName,
+                                    style: const TextStyle(
+                                      color: AppTokens.primary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
-                        if (session.clubName.isNotEmpty)
-                          Flexible(
-                            child: Container(
-                              margin: const EdgeInsets.only(left: 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTokens.redSoft,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                session.clubName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppTokens.primary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),
