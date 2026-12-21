@@ -5,6 +5,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_tokens.dart';
+import '../announcements/announcement_provider.dart';
 import '../auth/auth_provider.dart';
 import '../clubs/club_provider.dart';
 import '../clubs/coach_invite_banner.dart';
@@ -53,6 +54,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final selectedSessions = ref.watch(selectedDaySessionsProvider);
     final upcoming = _upcomingSessions(ref.watch(filteredSessionsProvider));
     final monthClubs = _clubsInMonth(sessionsByDate, _focusedDay);
+    final announcements = ref.watch(filteredAnnouncementsProvider);
+    final latestAnnouncement =
+        announcements.isEmpty ? null : announcements.first;
+    final wide = isWideLayout(context);
 
     return Scaffold(
       backgroundColor: AppTokens.paper,
@@ -66,7 +71,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         ],
       ),
-      drawer: showManagementDrawer(isAdmin: isAdmin, isCoach: isCoach)
+      drawer: showPhoneManagementDrawer(
+        context,
+        isAdmin: isAdmin,
+        isCoach: isCoach,
+      )
           ? const AppDrawer()
           : null,
       body: sessionsAsync.when(
@@ -75,9 +84,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         data: (_) => LayoutBuilder(
           builder: (context, constraints) {
             const dowHeight = 28.0;
-            final rowHeight =
-                ((constraints.maxHeight - 220) / 6).clamp(52.0, 72.0);
-            return Column(
+            final calendarColumn = Column(
               children: [
                 const CoachInviteBannerList(),
                 if (isMember && !membership.isActive)
@@ -106,7 +113,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         startingDayOfWeek: StartingDayOfWeek.monday,
                         headerVisible: false,
                         daysOfWeekHeight: dowHeight,
-                        rowHeight: rowHeight,
+                        rowHeight: wide
+                            ? 78
+                            : ((constraints.maxHeight - 220) / 6)
+                                .clamp(52.0, 72.0),
                         selectedDayPredicate: (day) =>
                             isSameDay(_selectedDay, day),
                         onPageChanged: (focused) {
@@ -154,11 +164,34 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 ),
                 if (monthClubs.isNotEmpty) _ClubLegend(clubs: monthClubs),
                 if (isGuest) const _GuestLoginBanner(),
+                if (!wide)
+                  Expanded(
+                    child: _DayAgenda(
+                      selectedDay: _selectedDay,
+                      sessions: selectedSessions,
+                      upcoming: upcoming,
+                    ),
+                  ),
+              ],
+            );
+
+            if (!wide) return calendarColumn;
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Expanded(
-                  child: _DayAgenda(
+                  flex: 14,
+                  child: SingleChildScrollView(child: calendarColumn),
+                ),
+                Expanded(
+                  flex: 10,
+                  child: _WideSidePanel(
                     selectedDay: _selectedDay,
                     sessions: selectedSessions,
                     upcoming: upcoming,
+                    latestTitle: latestAnnouncement?.title,
+                    latestDate: latestAnnouncement?.createdAt,
                   ),
                 ),
               ],
@@ -525,6 +558,94 @@ class _GuestLoginBanner extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _WideSidePanel extends StatelessWidget {
+  final DateTime selectedDay;
+  final List<SessionModel> sessions;
+  final List<SessionModel> upcoming;
+  final String? latestTitle;
+  final DateTime? latestDate;
+
+  const _WideSidePanel({
+    required this.selectedDay,
+    required this.sessions,
+    required this.upcoming,
+    required this.latestTitle,
+    required this.latestDate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(8, 16, 20, 24),
+      children: [
+        _SectionLabel(_weekdayDateLabel(selectedDay)),
+        if (sessions.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: Text(
+              'Không có buổi tập ngày này',
+              style: TextStyle(color: AppTokens.ink2, fontSize: 14),
+            ),
+          )
+        else
+          for (final session in sessions) SessionAgendaCard(session: session),
+        const _SectionLabel('Sắp tới'),
+        if (upcoming.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: Text(
+              'Chưa có buổi tập sắp tới',
+              style: TextStyle(color: AppTokens.ink2, fontSize: 14),
+            ),
+          )
+        else
+          for (final session in upcoming)
+            SessionAgendaCard(
+              session: session,
+              subtitleDate: session.date,
+            ),
+        if (latestTitle != null) ...[
+          const _SectionLabel('Thông báo mới nhất'),
+          Material(
+            color: AppTokens.card,
+            borderRadius: BorderRadius.circular(AppTokens.radiusCardLg),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppTokens.radiusCardLg),
+              onTap: () => context.go('/announcements'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      latestTitle!,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppTokens.ink,
+                      ),
+                    ),
+                    if (latestDate != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Thông báo · ${DateFormat('dd/MM/yyyy').format(latestDate!)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTokens.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_page_header.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/profile_edit.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import '../clubs/club_model.dart';
@@ -39,7 +40,8 @@ class ProfileScreen extends ConsumerWidget {
     final deletionInProgress = ref.watch(accountDeletionInProgressProvider);
 
     return Scaffold(
-      body: SafeArea(
+      body: FormWidthLimit(
+        child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -190,6 +192,7 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

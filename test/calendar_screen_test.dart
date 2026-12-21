@@ -1,4 +1,5 @@
 import 'package:clb_app/core/theme/app_theme.dart';
+import 'package:clb_app/features/announcements/announcement_provider.dart';
 import 'package:clb_app/features/auth/auth_provider.dart';
 import 'package:clb_app/features/clubs/club_provider.dart';
 import 'package:clb_app/features/schedule/calendar_screen.dart';
@@ -82,6 +83,7 @@ void main() {
           myPendingCoachInvitesProvider.overrideWith(
             (ref) => Stream.value(const []),
           ),
+          filteredAnnouncementsProvider.overrideWithValue(const []),
         ],
         child: MaterialApp.router(
           theme: appTheme,

@@ -96,6 +96,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      ShellRoute(
+        builder: (context, state, child) => AppFrame(child: child),
+        routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return AppShell(navigationShell: navigationShell);
@@ -237,6 +240,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final session = state.extra as SessionModel;
           return SessionFormScreen(session: session, copying: true);
         },
+      ),
+        ],
       ),
     ],
   );

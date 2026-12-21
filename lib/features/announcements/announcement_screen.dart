@@ -24,7 +24,11 @@ class AnnouncementScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Thông báo')),
-      drawer: showManagementDrawer(isAdmin: isAdmin, isCoach: isCoach)
+      drawer: showPhoneManagementDrawer(
+        context,
+        isAdmin: isAdmin,
+        isCoach: isCoach,
+      )
           ? const AppDrawer()
           : null,
       body: announcementsAsync.when(

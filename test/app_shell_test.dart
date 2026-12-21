@@ -11,7 +11,13 @@ void main() {
     WidgetTester tester, {
     required List<Override> overrides,
     String location = '/',
+    Size size = const Size(390, 844),
   }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final router = GoRouter(
       initialLocation: location,
       routes: [
@@ -122,5 +128,18 @@ void main() {
     expect(find.text('Lịch'), findsOneWidget);
     expect(find.text('Thông báo'), findsOneWidget);
     expect(find.text('Tôi'), findsOneWidget);
+  });
+
+  testWidgets('màn rộng 1000 không hiện tab dưới', (tester) async {
+    await pumpShell(
+      tester,
+      size: const Size(1000, 800),
+      overrides: [
+        isGuestProvider.overrideWithValue(true),
+      ],
+    );
+
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('man-lich'), findsOneWidget);
   });
 }

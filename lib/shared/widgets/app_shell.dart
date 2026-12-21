@@ -4,6 +4,32 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_tokens.dart';
 import '../../features/auth/auth_provider.dart';
+import 'app_drawer.dart';
+
+bool isWideLayout(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= AppTokens.wideBreakpoint;
+
+/// Khung rộng: menu trái cố định. Điện thoại: chỉ nội dung.
+class AppFrame extends StatelessWidget {
+  final Widget child;
+
+  const AppFrame({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isWideLayout(context)) return child;
+    return Scaffold(
+      backgroundColor: AppTokens.paper,
+      body: Row(
+        children: [
+          const AppDrawer(persistent: true),
+          const VerticalDivider(width: 1, color: AppTokens.line),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
 
 /// Khung điện thoại: nội dung + thanh tab Lịch / Thông báo / Tôi hoặc Đăng nhập.
 class AppShell extends ConsumerWidget {
@@ -19,6 +45,10 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (isWideLayout(context)) {
+      return navigationShell;
+    }
+
     final isGuest = ref.watch(isGuestProvider);
     final path = GoRouterState.of(context).uri.path;
     final selectedIndex = _indexForPath(path);
@@ -76,3 +106,28 @@ bool showManagementDrawer({
   required bool isCoach,
 }) =>
     isAdmin || isCoach;
+
+bool showPhoneManagementDrawer(
+  BuildContext context, {
+  required bool isAdmin,
+  required bool isCoach,
+}) =>
+    !isWideLayout(context) &&
+    showManagementDrawer(isAdmin: isAdmin, isCoach: isCoach);
+
+class FormWidthLimit extends StatelessWidget {
+  final Widget child;
+
+  const FormWidthLimit({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppTokens.formMaxWidth),
+        child: child,
+      ),
+    );
+  }
+}

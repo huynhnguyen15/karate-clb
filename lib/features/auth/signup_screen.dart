@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/widgets/app_shell.dart';
 import '../clubs/club_join_request.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
@@ -165,7 +166,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Đăng ký tài khoản')),
-      body: Form(
+      body: FormWidthLimit(
+        child: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -225,6 +227,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             const SizedBox(height: 16),
           ],
         ),
+      ),
       ),
     );
   }
