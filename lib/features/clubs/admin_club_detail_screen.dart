@@ -9,6 +9,7 @@ import '../../shared/widgets/stream_error_view.dart';
 import '../auth/account_profile_validators.dart';
 import '../auth/auth_provider.dart';
 import 'chiho_constants.dart';
+import 'club_colors.dart';
 import 'club_member_model.dart';
 import 'club_model.dart';
 import 'club_provider.dart';
@@ -124,6 +125,10 @@ class AdminClubDetailScreen extends ConsumerWidget {
                         actionLabel: 'Đổi',
                         actionSemantics: 'Đổi khu vực',
                         onAction: () => _editRegion(context, ref, club),
+                      ),
+                      _ClubColorField(
+                        color: club.color,
+                        onEdit: () => _editColor(context, ref, club),
                       ),
                       Container(
                         width: double.infinity,
@@ -278,6 +283,37 @@ class AdminClubDetailScreen extends ConsumerWidget {
                   name: club.name,
                   regionId: chiho['id']!,
                   regionName: chiho['name']!,
+                ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _editColor(
+    BuildContext context,
+    WidgetRef ref,
+    ClubModel club,
+  ) async {
+    await showProfileEditSheet(
+      context: context,
+      title: 'Đổi màu CLB',
+      builder: (sheetContext, formKey, saving, setSaving, error, setError) {
+        return _ClubColorEditor(
+          formKey: formKey,
+          initial: club.color,
+          saving: saving,
+          error: error,
+          onClearError: () => setError(null),
+          onSave: (color) => saveProfileSheet(
+            context: context,
+            sheetContext: sheetContext,
+            setSaving: setSaving,
+            setError: setError,
+            errorMapper: _clubError,
+            action: () => ref.read(clubRepositoryProvider).updateClubColor(
+                  clubId: club.id,
+                  colorValue: color.toARGB32(),
                 ),
           ),
         );
@@ -616,6 +652,142 @@ class AdminClubDetailScreen extends ConsumerWidget {
         }
       }
     }
+  }
+}
+
+class _ClubColorField extends StatelessWidget {
+  final Color color;
+  final VoidCallback onEdit;
+
+  const _ClubColorField({
+    required this.color,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 9, 16, 9),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Màu CLB',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colorScheme.outline),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: kProfileFieldButtonWidth,
+              height: 48,
+              child: Semantics(
+                container: true,
+                button: true,
+                label: 'Đổi màu CLB',
+                excludeSemantics: true,
+                onTap: onEdit,
+                child: OutlinedButton(
+                  onPressed: onEdit,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.primary,
+                    side: BorderSide(color: colorScheme.primary),
+                    shape: const StadiumBorder(),
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(kProfileFieldButtonWidth, 48),
+                  ),
+                  child: const Text('Đổi'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ClubColorEditor extends StatefulWidget {
+  final GlobalKey<FormState> formKey;
+  final Color initial;
+  final bool saving;
+  final String? error;
+  final VoidCallback onClearError;
+  final ValueChanged<Color> onSave;
+
+  const _ClubColorEditor({
+    required this.formKey,
+    required this.initial,
+    required this.saving,
+    required this.error,
+    required this.onClearError,
+    required this.onSave,
+  });
+
+  @override
+  State<_ClubColorEditor> createState() => _ClubColorEditorState();
+}
+
+class _ClubColorEditorState extends State<_ClubColorEditor> {
+  late Color _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.initial;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: widget.formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClubColorPicker(
+            selected: _selected,
+            onSelected: widget.saving
+                ? null
+                : (color) => setState(() => _selected = color),
+          ),
+          const SizedBox(height: 16),
+          ProfileSheetSaveError(message: widget.error),
+          ProfileSheetActions(
+            saving: widget.saving,
+            onSave: () {
+              widget.onClearError();
+              widget.onSave(_selected);
+            },
+          ),
+        ],
+      ),
+    );
   }
 }
 

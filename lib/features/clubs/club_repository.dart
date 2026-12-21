@@ -40,6 +40,7 @@ class ClubRepository {
     required String name,
     required String regionId,
     required String regionName,
+    int? colorValue,
   }) async {
     final club = ClubModel(
       id: '',
@@ -48,10 +49,20 @@ class ClubRepository {
       regionName: regionName,
       coaches: const [],
       coachEmails: const [],
+      colorValue: colorValue,
       createdAt: DateTime.now(),
     );
     final doc = await _collection.add(club.toFirestore()).timeout(kClubWriteTimeout);
     return doc.id;
+  }
+
+  Future<void> updateClubColor({
+    required String clubId,
+    required int colorValue,
+  }) async {
+    await _collection
+        .doc(clubId)
+        .update({'colorValue': colorValue}).timeout(kClubWriteTimeout);
   }
 
   Future<void> updateClubInfo({
