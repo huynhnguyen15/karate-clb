@@ -15,12 +15,11 @@ class AppConfig {
     defaultValue: 'https://thuviennhovietnhat.jp/',
   );
 
-  /// Google Sign-In is enabled only on the dev flavor until prod is configured.
+  /// Google Sign-In is enabled when `ENABLE_GOOGLE_SIGN_IN` is true.
   static const bool enableGoogleSignIn = bool.fromEnvironment(
-        'ENABLE_GOOGLE_SIGN_IN',
-        defaultValue: false,
-      ) &&
-      appEnv == 'dev';
+    'ENABLE_GOOGLE_SIGN_IN',
+    defaultValue: false,
+  );
 
   /// iOS OAuth client ID (`CLIENT_ID` in GoogleService-Info.plist).
   static const String googleIosClientId = String.fromEnvironment(
