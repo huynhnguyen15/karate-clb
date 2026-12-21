@@ -39,16 +39,39 @@ class GroupRepository {
     });
   }
 
-  /// Gỡ uid khỏi mọi nhóm. Gọi lại không hỏng nếu đã gỡ.
-  Future<void> removeUidFromAllGroups(String uid) async {
-    if (uid.isEmpty) return;
+  /// Gỡ uid và ID club-members của mình khỏi mọi nhóm.
+  /// Mỗi update chỉ gỡ đúng 1 ID. Gọi lại không hỏng nếu đã gỡ.
+  Future<void> removeOwnIdsFromAllGroups({
+    required String uid,
+    required Iterable<String> memberDocIds,
+  }) async {
+    final toRemove = <String>{
+      if (uid.isNotEmpty) uid,
+      ...memberDocIds.where((id) => id.isNotEmpty),
+    };
+    if (toRemove.isEmpty) return;
     final snap = await _collection.get();
     for (final doc in snap.docs) {
-      final ids = List<String>.from(doc.data()['memberIds'] as List? ?? const []);
-      if (!ids.contains(uid)) continue;
-      await doc.reference.update({
-        'memberIds': FieldValue.arrayRemove([uid]),
-      });
+      final ids =
+          List<String>.from(doc.data()['memberIds'] as List? ?? const []);
+      for (final id in toRemove) {
+        if (!ids.contains(id)) continue;
+        await doc.reference.update({
+          'memberIds': FieldValue.arrayRemove([id]),
+        });
+        ids.remove(id);
+      }
     }
   }
+}
+
+/// ID cần gỡ khỏi một nhóm: uid và/hoặc document club-members của mình.
+List<String> ownGroupMemberIdsToRemove({
+  required List<String> memberIds,
+  required String uid,
+  required Set<String> ownMemberDocIds,
+}) {
+  return memberIds
+      .where((id) => id == uid || ownMemberDocIds.contains(id))
+      .toList();
 }

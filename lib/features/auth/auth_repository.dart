@@ -197,15 +197,19 @@ class AuthRepository {
     await user.delete();
   }
 
-  Future<void> signOut() async {
-    if (!kIsWeb && AppConfig.enableGoogleSignIn) {
-      try {
-        await _ensureGoogleInitialized();
-        await GoogleSignIn.instance.signOut();
-      } catch (_) {
-        // Google Sign-In may be unused (email/password session).
-      }
+  /// Đăng xuất phiên Google trên máy. Lỗi bỏ qua khi gọi sau khi xoá tài khoản.
+  Future<void> signOutGoogle() async {
+    if (kIsWeb || !AppConfig.enableGoogleSignIn) return;
+    try {
+      await _ensureGoogleInitialized();
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Google Sign-In may be unused (email/password session).
     }
+  }
+
+  Future<void> signOut() async {
+    await signOutGoogle();
     await _auth.signOut();
   }
 }

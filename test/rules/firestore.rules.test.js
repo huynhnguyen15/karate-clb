@@ -102,6 +102,16 @@ async function seed() {
       email: 'pending@example.com',
       fullName: 'Pending User',
     });
+    await setDoc(doc(db, 'users', 'member-b'), {
+      role: 'member_user',
+      email: 'member-b@example.com',
+      fullName: 'Member B',
+      clubId: 'club-b',
+      clubName: 'Club B',
+      regionId: 'kanto',
+      regionName: 'Kanto',
+      createdAt: new Date('2024-01-01'),
+    });
 
     await setDoc(doc(db, 'clubs', 'club-a'), {
       name: 'Club A',
@@ -165,6 +175,12 @@ async function seed() {
       name: 'No Club Group',
       memberIds: [],
       createdAt: new Date('2024-01-03'),
+    });
+    await setDoc(doc(db, 'groups', 'group-docs'), {
+      name: 'Group Docs',
+      clubId: 'club-a',
+      memberIds: ['cm-member', 'cm-b', MEMBER.uid],
+      createdAt: new Date('2024-01-04'),
     });
 
     await setDoc(doc(db, 'announcements', 'ann-a'), {
@@ -476,6 +492,40 @@ describe('member', () => {
     await assertFails(updateDoc(doc(db, 'groups', 'group-a'), { memberIds: [MEMBER.uid] }));
   });
 
+  it('thành viên tự gỡ ID club-members của mình khỏi nhóm', async () => {
+    const db = authed(MEMBER);
+    await assertSucceeds(
+      updateDoc(doc(db, 'groups', 'group-docs'), {
+        memberIds: ['cm-b', MEMBER.uid],
+      }),
+    );
+  });
+
+  it('thành viên không gỡ ID club-members của người khác', async () => {
+    const db = authed(MEMBER);
+    await assertFails(
+      updateDoc(doc(db, 'groups', 'group-docs'), {
+        memberIds: ['cm-member', MEMBER.uid],
+      }),
+    );
+  });
+
+  it('thành viên không gỡ 2 ID một lúc khỏi nhóm', async () => {
+    const db = authed(MEMBER);
+    await assertFails(
+      updateDoc(doc(db, 'groups', 'group-docs'), { memberIds: ['cm-b'] }),
+    );
+  });
+
+  it('thành viên không gỡ ID của mình rồi thêm ID khác', async () => {
+    const db = authed(MEMBER);
+    await assertFails(
+      updateDoc(doc(db, 'groups', 'group-docs'), {
+        memberIds: ['cm-b', MEMBER.uid, 'intruder'],
+      }),
+    );
+  });
+
   it('thành viên không ghi sessions', async () => {
     const db = authed(MEMBER);
     await assertFails(updateDoc(doc(db, 'sessions', 'session-a'), { title: 'Nope' }));
@@ -570,6 +620,30 @@ describe('coach', () => {
       updateDoc(doc(db, 'users', 'pending-user'), {
         clubId: 'club-b',
         clubName: 'Club B',
+        regionId: 'kanto',
+        regionName: 'Kanto',
+      }),
+    );
+  });
+
+  it('HLV không kéo user đang ở CLB B sang CLB mình', async () => {
+    const db = authed(COACH_A);
+    await assertFails(
+      updateDoc(doc(db, 'users', 'member-b'), {
+        clubId: 'club-a',
+        clubName: 'Club A',
+        regionId: 'kanto',
+        regionName: 'Kanto',
+      }),
+    );
+  });
+
+  it('HLV không ghi club fields lên user admin', async () => {
+    const db = authed(COACH_A);
+    await assertFails(
+      updateDoc(doc(db, 'users', ADMIN.uid), {
+        clubId: 'club-a',
+        clubName: 'Club A',
         regionId: 'kanto',
         regionName: 'Kanto',
       }),

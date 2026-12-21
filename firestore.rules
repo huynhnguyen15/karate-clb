@@ -66,17 +66,38 @@ service cloud.firestore {
       return clubId is string && clubId.size() > 0 && isCoachOf(clubId);
     }
 
+    function clubMemberDocPath(memberId) {
+      return /databases/$(database)/documents/club-members/$(memberId);
+    }
+
+    // Phần tử memberIds là uid, hoặc document club-members của chính user.
+    function isOwnGroupMemberId(memberId) {
+      return memberId is string
+        && memberId.size() > 0
+        && (
+          memberId == request.auth.uid
+          || (
+            exists(clubMemberDocPath(memberId))
+            && get(clubMemberDocPath(memberId)).data.get('userId', '') == request.auth.uid
+          )
+        );
+    }
+
+    // Tự rời nhóm: chỉ đổi memberIds, gỡ đúng 1 ID của mình, không thêm ai.
     function isSelfLeaveGroup() {
-      let uid = request.auth.uid;
       let oldIds = resource != null ? resource.data.get('memberIds', []) : [];
       let newIds = request.resource.data.get('memberIds', []);
+      let removed = oldIds is list && newIds is list
+        ? oldIds.removeAll(newIds)
+        : [];
       return signedIn()
         && oldIds is list
         && newIds is list
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
-        && uid in oldIds
-        && !(uid in newIds)
-        && newIds == oldIds.removeAll([uid]);
+        && removed.size() == 1
+        && newIds.size() == oldIds.size() - 1
+        && newIds == oldIds.removeAll([removed[0]])
+        && isOwnGroupMemberId(removed[0]);
     }
 
     function isSelf(uid) {
@@ -104,11 +125,16 @@ service cloud.firestore {
         ? request.resource.data.diff(resource.data).affectedKeys()
         : [].toSet();
       let newClubId = request.resource.data.get('clubId', '');
+      let oldClubId = resource != null ? resource.data.get('clubId', '') : '';
+      let oldClubEmpty = !(oldClubId is string) || oldClubId.size() == 0;
+      let targetRole = resource != null ? resource.data.get('role', '') : '';
       return resource != null
         && changed.hasOnly(['clubId', 'clubName', 'regionId', 'regionName'])
         && newClubId is string
         && newClubId.size() > 0
-        && isCoachOf(newClubId);
+        && isCoachOf(newClubId)
+        && targetRole != 'admin'
+        && (oldClubEmpty || isCoachOf(oldClubId));
     }
 
     function isOwnMemberDoc() {

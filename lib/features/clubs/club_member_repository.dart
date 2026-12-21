@@ -70,12 +70,13 @@ class ClubMemberRepository {
   }
 
   Stream<List<ClubMemberModel>> membersStream(String clubId) {
-    return _collection
-        .where('clubId', isEqualTo: clubId)
-        .orderBy('joinedAt', descending: true)
-        .snapshots()
-        .map((snap) =>
-            snap.docs.map(ClubMemberModel.fromFirestore).toList());
+    // where clubId + orderBy joinedAt cần composite index; production trả
+    // FAILED_PRECONDITION. Lọc clubId rồi sắp xếp joinedAt trên client.
+    return _collection.where('clubId', isEqualTo: clubId).snapshots().map((snap) {
+      final members = snap.docs.map(ClubMemberModel.fromFirestore).toList();
+      members.sort((a, b) => b.joinedAt.compareTo(a.joinedAt));
+      return members;
+    });
   }
 
   Stream<List<ClubMemberModel>> allMembersStream() {
@@ -92,19 +93,40 @@ class ClubMemberRepository {
 
   /// Duyệt thành viên: active trên club-members và ghi CLB vào users/{userId}.
   /// HLV chỉ được update đúng 4 trường CLB; không đọc users.
+  /// Ghi cùng một WriteBatch: users không còn thì không đổi status.
   Future<void> approveMember(ClubMemberModel member) async {
-    await updateMemberStatus(member.id, 'active');
-    if (member.userId.isEmpty) return;
-    await FirebaseFirestore.instance.collection('users').doc(member.userId).update({
-      'clubId': member.clubId,
-      'clubName': member.clubName,
-      'regionId': member.regionId,
-      'regionName': member.regionName,
-    });
+    final batch = FirebaseFirestore.instance.batch();
+    batch.update(_collection.doc(member.id), {'status': 'active'});
+    if (member.userId.isNotEmpty) {
+      batch.update(
+        FirebaseFirestore.instance.collection('users').doc(member.userId),
+        {
+          'clubId': member.clubId,
+          'clubName': member.clubName,
+          'regionId': member.regionId,
+          'regionName': member.regionName,
+        },
+      );
+    }
+    try {
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      if (e.code == 'not-found' || e.code == 'permission-denied') {
+        throw const ApproveMemberException(kAccountGoneApproveMessage);
+      }
+      rethrow;
+    }
   }
 
   Future<void> deleteMember(String id) async {
     await _collection.doc(id).delete();
+  }
+
+  /// ID document club-members của user. Dùng trước khi xoá membership.
+  Future<List<String>> ownMembershipIds(String uid) async {
+    if (uid.isEmpty) return const [];
+    final snap = await _collection.where('userId', isEqualTo: uid).get();
+    return snap.docs.map((doc) => doc.id).toList();
   }
 
   /// Xoá mọi club-members của chính user. Gọi lại không hỏng nếu đã xoá.
@@ -115,4 +137,16 @@ class ClubMemberRepository {
       await doc.reference.delete();
     }
   }
+}
+
+const kAccountGoneApproveMessage =
+    'Tài khoản này không còn. Hãy từ chối đăng ký.';
+
+class ApproveMemberException implements Exception {
+  final String message;
+
+  const ApproveMemberException(this.message);
+
+  @override
+  String toString() => message;
 }

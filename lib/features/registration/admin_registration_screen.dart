@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import '../clubs/chiho_constants.dart';
 import '../clubs/club_member_model.dart';
+import '../clubs/club_member_repository.dart';
 import '../clubs/club_provider.dart';
 
 class AdminRegistrationScreen extends ConsumerStatefulWidget {
@@ -228,7 +229,21 @@ class _PendingMemberCard extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(clubMemberRepositoryProvider).approveMember(member);
+      try {
+        await ref.read(clubMemberRepositoryProvider).approveMember(member);
+      } on ApproveMemberException catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      } catch (_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không duyệt được đăng ký. Vui lòng thử lại.'),
+          ),
+        );
+      }
     }
   }
 

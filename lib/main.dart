@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/config/firebase_env.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/account_deletion.dart';
 import 'features/auth/coach_profile_bootstrap.dart';
 import 'features/notifications/notification_service.dart';
 
@@ -34,6 +35,7 @@ class ClbApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(coachProfileBootstrapProvider);
+    ref.watch(accountDeletionAuthGuardProvider);
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       title: 'CLB Lịch Tập',
