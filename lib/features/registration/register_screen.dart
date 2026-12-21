@@ -27,8 +27,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _addressCtrl = TextEditingController();
 
   DateTime? _visaExpiry;
-  TrainingPurpose _purpose = TrainingPurpose.fitness;
-  TrainingDuration _duration = TrainingDuration.none;
+  TrainingPurpose? _purpose;
+  TrainingDuration? _duration;
   bool _isLoading = false;
 
   @override
@@ -295,38 +295,50 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 12),
 
             // 6. Mục đích tập luyện (select box – AC4)
-            DropdownButtonFormField<TrainingPurpose>(
+            DropdownButtonFormField<TrainingPurpose?>(
               initialValue: _purpose,
               decoration: const InputDecoration(
-                labelText: 'Mục đích tập luyện *',
+                labelText: 'Mục đích tập luyện',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.flag_outlined),
               ),
-              items: TrainingPurpose.values
-                  .map((p) => DropdownMenuItem(
-                        value: p,
-                        child: Text(p.label),
-                      ))
-                  .toList(),
-              onChanged: (v) => setState(() => _purpose = v!),
+              items: [
+                const DropdownMenuItem<TrainingPurpose?>(
+                  value: null,
+                  child: Text('Chưa chọn'),
+                ),
+                ...TrainingPurpose.values.map(
+                  (p) => DropdownMenuItem<TrainingPurpose?>(
+                    value: p,
+                    child: Text(p.label),
+                  ),
+                ),
+              ],
+              onChanged: (v) => setState(() => _purpose = v),
             ),
             const SizedBox(height: 16),
 
             // 7. Thời gian đã tập luyện (select)
-            DropdownButtonFormField<TrainingDuration>(
+            DropdownButtonFormField<TrainingDuration?>(
               initialValue: _duration,
               decoration: const InputDecoration(
-                labelText: 'Thời gian đã tập luyện *',
+                labelText: 'Thời gian đã tập luyện',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.timer_outlined),
               ),
-              items: TrainingDuration.values
-                  .map((d) => DropdownMenuItem(
-                        value: d,
-                        child: Text(d.label),
-                      ))
-                  .toList(),
-              onChanged: (v) => setState(() => _duration = v!),
+              items: [
+                const DropdownMenuItem<TrainingDuration?>(
+                  value: null,
+                  child: Text('Chưa chọn'),
+                ),
+                ...TrainingDuration.values.map(
+                  (d) => DropdownMenuItem<TrainingDuration?>(
+                    value: d,
+                    child: Text(d.label),
+                  ),
+                ),
+              ],
+              onChanged: (v) => setState(() => _duration = v),
             ),
             const SizedBox(height: 32),
 

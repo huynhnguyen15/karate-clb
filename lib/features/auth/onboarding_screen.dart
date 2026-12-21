@@ -28,8 +28,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   DateTime? _visaExpiredDate;
   String? _selectedVisa;
-  GuestTrainingPurpose _purpose = GuestTrainingPurpose.fitness;
-  GuestTrainingExperience _experience = GuestTrainingExperience.lessThan6m;
+  GuestTrainingPurpose? _purpose;
+  GuestTrainingExperience? _experience;
   bool _isLoading = false;
 
   @override

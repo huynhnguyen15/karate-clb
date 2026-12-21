@@ -111,4 +111,54 @@ void main() {
       semantics.dispose();
     }
   });
+
+  testWidgets('hồ sơ trống mục đích và thời gian tập hiện Chưa có',
+      (tester) async {
+    final router = GoRouter(
+      initialLocation: '/profile',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const SizedBox.shrink(),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => const ProfileScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          isAdminProvider.overrideWithValue(false),
+          isCoachProvider.overrideWithValue(false),
+          isMemberProvider.overrideWithValue(true),
+          currentUidProvider.overrideWithValue('uid-1'),
+          hasPasswordLoginProvider.overrideWithValue(true),
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+          userProfileProvider.overrideWith(
+            (ref) => Stream.value({
+              'role': 'member_user',
+              'fullName': 'Nguyễn Văn A',
+              'email': 'a@example.com',
+              'address': 'Tokyo',
+              'visa': 'Kĩ sư',
+            }),
+          ),
+          effectiveClubMembershipProvider
+              .overrideWithValue(MyClubMembership.none),
+        ],
+        child: MaterialApp.router(
+          theme: appTheme,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mục đích tập'), findsOneWidget);
+    expect(find.text('Đã tập'), findsOneWidget);
+    expect(find.text('Chưa có'), findsNWidgets(2));
+  });
 }

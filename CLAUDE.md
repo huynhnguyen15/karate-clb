@@ -152,8 +152,8 @@ Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút
 | Địa chỉ | Bắt buộc, không được trống |
 | Loại visa | `DropdownButtonFormField<String>` — 5 lựa chọn cố định: Du học sinh, Kĩ sư, Thực tập sinh, Gino, Vĩnh trú |
 | Thời hạn visa | Date picker, bắt buộc, validate riêng ngoài `Form.validate()` |
-| Mục đích tập luyện | `DropdownButtonFormField<GuestTrainingPurpose>` |
-| Kinh nghiệm | `DropdownButtonFormField<GuestTrainingExperience>` |
+| Mục đích tập luyện | Không bắt buộc. `DropdownButtonFormField` có mục `Chưa chọn` (null). Để trống thì không ghi field |
+| Thời gian đã tập luyện | Không bắt buộc. `DropdownButtonFormField` có mục `Chưa chọn` (null). Để trống thì không ghi field |
 | Mật khẩu | Tối thiểu 6 ký tự |
 | Xác nhận mật khẩu | Phải khớp với mật khẩu |
 
