@@ -245,6 +245,11 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Đổi'), findsWidgets);
       expect(find.text('Màu CLB'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Huấn luyện viên (2)'),
+        80,
+        scrollable: find.byType(Scrollable),
+      );
       expect(find.text('Huấn luyện viên (2)'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Thêm huấn luyện viên'),

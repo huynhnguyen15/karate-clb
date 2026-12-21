@@ -322,15 +322,18 @@ class _MonthHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            'Tháng ${month.month} · ${month.year}',
-            style: const TextStyle(
-              color: AppTokens.ink2,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Text(
+              'Tháng ${month.month} · ${month.year}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppTokens.ink2,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          const Spacer(),
           _MonthNavButton(
             tooltip: 'Tháng trước',
             icon: Icons.chevron_left,
