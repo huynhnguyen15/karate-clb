@@ -440,54 +440,56 @@ class _DayCell extends StatelessWidget {
         final visible = sessions.take(compact ? 1 : 2).toList();
         final extra = sessions.length - visible.length;
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 1),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: selected
-                  ? Border.all(color: AppTokens.primary, width: 2)
-                  : null,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: ClipRect(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      alignment: Alignment.center,
-                      decoration: today
-                          ? const BoxDecoration(
-                              color: AppTokens.ink,
-                              shape: BoxShape.circle,
-                            )
-                          : null,
-                      child: Text(
-                        '${day.day}',
-                        style: TextStyle(
-                          color: numberColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          height: 1,
-                        ),
+        return SizedBox(
+          width: constraints.maxWidth.isFinite ? constraints.maxWidth : null,
+          height: constraints.maxHeight.isFinite ? constraints.maxHeight : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: selected ? AppTokens.primary : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(2, 1, 2, 2),
+              clipBehavior: Clip.hardEdge,
+              child: Column(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: today
+                        ? const BoxDecoration(
+                            color: AppTokens.ink,
+                            shape: BoxShape.circle,
+                          )
+                        : null,
+                    child: Text(
+                      '${day.day}',
+                      style: TextStyle(
+                        color: numberColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        height: 1,
                       ),
                     ),
-                    for (final session in visible)
-                      _SessionChip(session: session, roomy: roomy),
-                    if (extra > 0)
-                      Text(
-                        '+$extra',
-                        style: const TextStyle(
-                          color: AppTokens.ink2,
-                          fontSize: AppTokens.chipTime,
-                          fontWeight: FontWeight.w700,
-                          height: 1.1,
-                        ),
+                  ),
+                  for (final session in visible)
+                    _SessionChip(session: session, roomy: roomy),
+                  if (extra > 0)
+                    Text(
+                      '+$extra',
+                      style: const TextStyle(
+                        color: AppTokens.ink2,
+                        fontSize: AppTokens.chipTime,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           ),
