@@ -50,7 +50,7 @@ Web prod host trên Cloudflare Pages (`clb-app-334c2`, https://akabane.finit.com
 
 Không truyền tham số hoặc truyền `prod` thì build với `config/prod.json` và deploy project `clb-app-334c2`. Truyền `dev` thì build với `config/dev.json` và deploy project `kafinit-dev` (branch `main`).
 
-`kafinit-dev.web.app` và `clb-app-334c2.web.app` chỉ chuyển hướng. Chỉ chạy `firebase deploy --only hosting --project dev` hoặc `--project prod` khi đổi redirect. Khi đổi `firestore.rules`, deploy rules riêng bằng `firebase deploy --only firestore:rules --project dev` hoặc `--project prod`, cùng lúc với web mới.
+`kafinit-dev.web.app` và `clb-app-334c2.web.app` chỉ chuyển hướng. Redirect phải chừa `/__/*` cho Firebase Auth (áp dụng cả `kafinit-dev.web.app`). Chỉ chạy `firebase deploy --only hosting --project dev` hoặc `--project prod` khi đổi redirect. Khi đổi `firestore.rules`, deploy rules riêng bằng `firebase deploy --only firestore:rules --project dev` hoặc `--project prod`, cùng lúc với web mới.
 
 ### Khóa ký Android (Play Store)
 
