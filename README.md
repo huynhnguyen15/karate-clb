@@ -35,6 +35,16 @@ flutter build ipa --flavor prod --dart-define-from-file=config/prod.json
 flutter build web --release --dart-define-from-file=config/prod.json
 ```
 
+### Build/deploy web
+
+Web host trên Cloudflare Pages (`clb-app-334c2`, https://akabane.finit.com.vn). Deploy từ gốc repo:
+
+```bash
+./scripts/deploy_web.sh
+```
+
+`clb-app-334c2.web.app` chỉ chuyển hướng 301 sang tên miền trên. Chỉ chạy `firebase deploy --only hosting --project prod` khi đổi redirect. Khi đổi `firestore.rules`, deploy rules cùng lúc với web mới.
+
 ### Khóa ký Android (Play Store)
 
 Release dùng `android/key.properties` khi file đó tồn tại. Chưa có file thì bản release vẫn ký bằng khóa debug, để `flutter run --release` chạy được.

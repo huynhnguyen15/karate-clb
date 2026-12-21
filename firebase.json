@@ -6,7 +6,13 @@
     "site": "clb-app-334c2",
     "public": "build/web",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }]
+    "redirects": [
+      {
+        "source": "/:path*",
+        "destination": "https://akabane.finit.com.vn/:path",
+        "type": 301
+      }
+    ]
   },
   "functions": {
     "source": "functions",
