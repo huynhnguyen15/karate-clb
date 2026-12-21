@@ -64,17 +64,37 @@ List<DropdownMenuItem<String>> accountVisaDropdownItems(String? current) {
       .toList();
 }
 
-List<DropdownMenuItem<GuestTrainingPurpose>> accountPurposeDropdownItems() {
-  return GuestTrainingPurpose.values
-      .map((p) => DropdownMenuItem(value: p, child: Text(p.label)))
-      .toList();
+const kAccountTrainingUnsetLabel = 'Chưa chọn';
+
+List<DropdownMenuItem<GuestTrainingPurpose?>> accountPurposeDropdownItems() {
+  return [
+    const DropdownMenuItem<GuestTrainingPurpose?>(
+      value: null,
+      child: Text(kAccountTrainingUnsetLabel),
+    ),
+    ...GuestTrainingPurpose.values.map(
+      (p) => DropdownMenuItem<GuestTrainingPurpose?>(
+        value: p,
+        child: Text(p.label),
+      ),
+    ),
+  ];
 }
 
-List<DropdownMenuItem<GuestTrainingExperience>>
+List<DropdownMenuItem<GuestTrainingExperience?>>
     accountExperienceDropdownItems() {
-  return GuestTrainingExperience.values
-      .map((e) => DropdownMenuItem(value: e, child: Text(e.label)))
-      .toList();
+  return [
+    const DropdownMenuItem<GuestTrainingExperience?>(
+      value: null,
+      child: Text(kAccountTrainingUnsetLabel),
+    ),
+    ...GuestTrainingExperience.values.map(
+      (e) => DropdownMenuItem<GuestTrainingExperience?>(
+        value: e,
+        child: Text(e.label),
+      ),
+    ),
+  ];
 }
 
 Future<DateTime?> pickAccountVisaDate(

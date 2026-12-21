@@ -45,12 +45,12 @@ class AccountProfileFormFields extends StatelessWidget {
   final VoidCallback? onToggleObscureConfirm;
   final String? selectedVisa;
   final DateTime? visaExpiredDate;
-  final GuestTrainingPurpose purpose;
-  final GuestTrainingExperience experience;
+  final GuestTrainingPurpose? purpose;
+  final GuestTrainingExperience? experience;
   final ValueChanged<String?> onVisaChanged;
   final VoidCallback onPickVisaDate;
-  final ValueChanged<GuestTrainingPurpose> onPurposeChanged;
-  final ValueChanged<GuestTrainingExperience> onExperienceChanged;
+  final ValueChanged<GuestTrainingPurpose?> onPurposeChanged;
+  final ValueChanged<GuestTrainingExperience?> onExperienceChanged;
 
   const AccountProfileFormFields({
     super.key,
@@ -188,30 +188,26 @@ class AccountProfileFormFields extends StatelessWidget {
         const SizedBox(height: 24),
         const AccountSectionLabel('Kinh nghiệm tập luyện'),
         const SizedBox(height: 12),
-        DropdownButtonFormField<GuestTrainingPurpose>(
+        DropdownButtonFormField<GuestTrainingPurpose?>(
           initialValue: purpose,
           decoration: const InputDecoration(
-            labelText: 'Mục đích tập luyện *',
+            labelText: 'Mục đích tập luyện',
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.flag_outlined),
           ),
           items: accountPurposeDropdownItems(),
-          onChanged: (v) {
-            if (v != null) onPurposeChanged(v);
-          },
+          onChanged: onPurposeChanged,
         ),
         const SizedBox(height: 16),
-        DropdownButtonFormField<GuestTrainingExperience>(
+        DropdownButtonFormField<GuestTrainingExperience?>(
           initialValue: experience,
           decoration: const InputDecoration(
-            labelText: 'Thời gian đã tập luyện *',
+            labelText: 'Thời gian đã tập luyện',
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.timer_outlined),
           ),
           items: accountExperienceDropdownItems(),
-          onChanged: (v) {
-            if (v != null) onExperienceChanged(v);
-          },
+          onChanged: onExperienceChanged,
         ),
         if (includePassword) ...[
           const SizedBox(height: 24),

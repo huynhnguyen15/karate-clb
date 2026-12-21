@@ -26,8 +26,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   DateTime? _visaExpiredDate;
   String? _selectedVisa;
-  GuestTrainingPurpose _purpose = GuestTrainingPurpose.fitness;
-  GuestTrainingExperience _experience = GuestTrainingExperience.lessThan6m;
+  GuestTrainingPurpose? _purpose;
+  GuestTrainingExperience? _experience;
   bool _obscurePass = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;

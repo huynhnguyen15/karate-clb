@@ -59,4 +59,49 @@ void main() {
     expect(registration.phone, '');
     expect(registration.toFirestore()['phone'], '');
   });
+
+  test('Họ tên, địa chỉ, visa vẫn bắt buộc', () {
+    expect(validateAccountFullName(null), 'Vui lòng nhập họ tên');
+    expect(validateAccountFullName(''), 'Vui lòng nhập họ tên');
+    expect(validateAccountAddress(null), 'Vui lòng nhập địa chỉ');
+    expect(validateAccountAddress('  '), 'Vui lòng nhập địa chỉ');
+    expect(validateAccountVisa(null), 'Vui lòng chọn loại visa');
+    expect(validateAccountVisa(''), 'Vui lòng chọn loại visa');
+  });
+
+  test('GuestUserModel bỏ trống mục đích và thời gian tập thì không ghi field',
+      () {
+    final user = GuestUserModel(
+      id: 'uid-1',
+      fullName: 'Nguyễn Văn A',
+      email: 'a@example.com',
+      address: 'Tokyo',
+      visa: 'Kĩ sư',
+      visaExpiredDate: DateTime(2028, 3, 31),
+      createdAt: DateTime(2026, 1, 1),
+    );
+    final data = user.toFirestore();
+    expect(data.containsKey('trainingPurpose'), isFalse);
+    expect(data.containsKey('trainingExperience'), isFalse);
+    expect(GuestTrainingPurpose.tryFrom(null), isNull);
+    expect(GuestTrainingPurpose.tryFrom(''), isNull);
+    expect(GuestTrainingExperience.tryFrom(null), isNull);
+  });
+
+  test('RegistrationModel bỏ trống mục đích và thời gian tập thì không ghi field',
+      () {
+    final registration = RegistrationModel(
+      id: '',
+      fullName: 'Nguyễn Văn A',
+      email: 'a@example.com',
+      address: 'Tokyo',
+      visaExpiry: DateTime(2028, 3, 31),
+      createdAt: DateTime(2026, 1, 1),
+    );
+    final data = registration.toFirestore();
+    expect(data.containsKey('trainingPurpose'), isFalse);
+    expect(data.containsKey('trainingDuration'), isFalse);
+    expect(TrainingPurpose.tryFrom(null), isNull);
+    expect(TrainingDuration.tryFrom(''), isNull);
+  });
 }

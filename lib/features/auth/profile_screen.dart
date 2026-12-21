@@ -218,15 +218,11 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   String _purposeLabel(dynamic value) {
-    final raw = value?.toString().trim() ?? '';
-    if (raw.isEmpty) return 'Chưa cập nhật';
-    return GuestTrainingPurpose.fromString(raw).label;
+    return GuestTrainingPurpose.tryFrom(value)?.label ?? 'Chưa có';
   }
 
   String _experienceLabel(dynamic value) {
-    final raw = value?.toString().trim() ?? '';
-    if (raw.isEmpty) return 'Chưa cập nhật';
-    return GuestTrainingExperience.fromString(raw).label;
+    return GuestTrainingExperience.tryFrom(value)?.label ?? 'Chưa có';
   }
 
   bool _hasVisaData(Map<String, dynamic> profile) {
@@ -389,12 +385,8 @@ class ProfileScreen extends ConsumerWidget {
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _TrainingEditor(
           formKey: formKey,
-          initialPurpose: purposeRaw == null || purposeRaw.isEmpty
-              ? GuestTrainingPurpose.fitness
-              : GuestTrainingPurpose.fromString(purposeRaw),
-          initialExperience: experienceRaw == null || experienceRaw.isEmpty
-              ? GuestTrainingExperience.lessThan6m
-              : GuestTrainingExperience.fromString(experienceRaw),
+          initialPurpose: GuestTrainingPurpose.tryFrom(purposeRaw),
+          initialExperience: GuestTrainingExperience.tryFrom(experienceRaw),
           saving: saving,
           error: error,
           onClearError: () => setError(null),
@@ -404,8 +396,8 @@ class ProfileScreen extends ConsumerWidget {
             setSaving: setSaving,
             setError: setError,
             action: () => _updateFields(ref, {
-              'trainingPurpose': purpose.name,
-              'trainingExperience': experience.name,
+              'trainingPurpose': purpose?.name,
+              'trainingExperience': experience?.name,
             }),
           ),
         );
@@ -868,14 +860,14 @@ class _VisaEditorState extends State<_VisaEditor> {
 
 class _TrainingEditor extends StatefulWidget {
   final GlobalKey<FormState> formKey;
-  final GuestTrainingPurpose initialPurpose;
-  final GuestTrainingExperience initialExperience;
+  final GuestTrainingPurpose? initialPurpose;
+  final GuestTrainingExperience? initialExperience;
   final bool saving;
   final String? error;
   final VoidCallback onClearError;
   final void Function(
-    GuestTrainingPurpose purpose,
-    GuestTrainingExperience experience,
+    GuestTrainingPurpose? purpose,
+    GuestTrainingExperience? experience,
   ) onSave;
 
   const _TrainingEditor({
@@ -893,8 +885,8 @@ class _TrainingEditor extends StatefulWidget {
 }
 
 class _TrainingEditorState extends State<_TrainingEditor> {
-  late GuestTrainingPurpose _purpose;
-  late GuestTrainingExperience _experience;
+  GuestTrainingPurpose? _purpose;
+  GuestTrainingExperience? _experience;
 
   @override
   void initState() {
@@ -910,34 +902,30 @@ class _TrainingEditorState extends State<_TrainingEditor> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          DropdownButtonFormField<GuestTrainingPurpose>(
+          DropdownButtonFormField<GuestTrainingPurpose?>(
             initialValue: _purpose,
             decoration: const InputDecoration(
-              labelText: 'Mục đích tập luyện *',
+              labelText: 'Mục đích tập luyện',
               border: OutlineInputBorder(),
               prefixIcon: Icon(Icons.flag_outlined),
             ),
             items: accountPurposeDropdownItems(),
             onChanged: widget.saving
                 ? null
-                : (v) {
-                    if (v != null) setState(() => _purpose = v);
-                  },
+                : (v) => setState(() => _purpose = v),
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<GuestTrainingExperience>(
+          DropdownButtonFormField<GuestTrainingExperience?>(
             initialValue: _experience,
             decoration: const InputDecoration(
-              labelText: 'Thời gian đã tập luyện *',
+              labelText: 'Thời gian đã tập luyện',
               border: OutlineInputBorder(),
               prefixIcon: Icon(Icons.timer_outlined),
             ),
             items: accountExperienceDropdownItems(),
             onChanged: widget.saving
                 ? null
-                : (v) {
-                    if (v != null) setState(() => _experience = v);
-                  },
+                : (v) => setState(() => _experience = v),
           ),
           const SizedBox(height: 16),
           ProfileSheetSaveError(message: widget.error),

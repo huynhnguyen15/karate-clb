@@ -14,6 +14,12 @@ enum TrainingPurpose {
   static TrainingPurpose fromString(String v) =>
       TrainingPurpose.values.firstWhere((e) => e.name == v,
           orElse: () => TrainingPurpose.other);
+
+  static TrainingPurpose? tryFrom(dynamic v) {
+    final raw = v?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+    return fromString(raw);
+  }
 }
 
 // Thời gian đã tập luyện (FR-01)
@@ -30,6 +36,12 @@ enum TrainingDuration {
   static TrainingDuration fromString(String v) =>
       TrainingDuration.values.firstWhere((e) => e.name == v,
           orElse: () => TrainingDuration.none);
+
+  static TrainingDuration? tryFrom(dynamic v) {
+    final raw = v?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+    return fromString(raw);
+  }
 }
 
 class RegistrationModel {
@@ -39,8 +51,8 @@ class RegistrationModel {
   final String phone;
   final String address;
   final DateTime visaExpiry;
-  final TrainingPurpose trainingPurpose;
-  final TrainingDuration trainingDuration;
+  final TrainingPurpose? trainingPurpose;
+  final TrainingDuration? trainingDuration;
   final DateTime createdAt;
   final String status;
   final String? clubId;
@@ -53,8 +65,8 @@ class RegistrationModel {
     this.phone = '',
     required this.address,
     required this.visaExpiry,
-    required this.trainingPurpose,
-    required this.trainingDuration,
+    this.trainingPurpose,
+    this.trainingDuration,
     required this.createdAt,
     this.status = 'pending',
     this.clubId,
@@ -94,10 +106,8 @@ class RegistrationModel {
       phone: data['phone'] as String? ?? '',
       address: data['address'] as String,
       visaExpiry: (data['visaExpiry'] as Timestamp).toDate(),
-      trainingPurpose: TrainingPurpose.fromString(
-          data['trainingPurpose'] as String? ?? 'other'),
-      trainingDuration: TrainingDuration.fromString(
-          data['trainingDuration'] as String? ?? 'none'),
+      trainingPurpose: TrainingPurpose.tryFrom(data['trainingPurpose']),
+      trainingDuration: TrainingDuration.tryFrom(data['trainingDuration']),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       status: (data['status'] as String?) ?? 'pending',
       clubId: data['clubId'] as String?,
@@ -111,8 +121,9 @@ class RegistrationModel {
         'phone': phone,
         'address': address,
         'visaExpiry': Timestamp.fromDate(visaExpiry),
-        'trainingPurpose': trainingPurpose.name,
-        'trainingDuration': trainingDuration.name,
+        if (trainingPurpose != null) 'trainingPurpose': trainingPurpose!.name,
+        if (trainingDuration != null)
+          'trainingDuration': trainingDuration!.name,
         'createdAt': Timestamp.fromDate(createdAt),
         'status': status,
         if (clubId != null) 'clubId': clubId,

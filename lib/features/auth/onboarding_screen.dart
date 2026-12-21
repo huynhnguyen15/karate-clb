@@ -7,7 +7,7 @@ import '../clubs/club_provider.dart';
 import '../guest/guest_user_model.dart';
 import '../guest/guest_user_repository.dart';
 import '../../shared/firestore_error.dart';
-import '../../shared/widgets/dojo_mark.dart';
+import '../../shared/widgets/club_logo.dart';
 import 'account_profile_form.dart';
 import 'auth_provider.dart';
 import 'sign_out.dart';
@@ -28,8 +28,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   DateTime? _visaExpiredDate;
   String? _selectedVisa;
-  GuestTrainingPurpose _purpose = GuestTrainingPurpose.fitness;
-  GuestTrainingExperience _experience = GuestTrainingExperience.lessThan6m;
+  GuestTrainingPurpose? _purpose;
+  GuestTrainingExperience? _experience;
   bool _isLoading = false;
 
   @override
@@ -169,7 +169,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 children: [
-                  const DojoMark(patchSize: 56, beltWidth: 96),
+                  const ClubLogo(height: 96, patchSize: 56, beltWidth: 96),
                   const SizedBox(height: 12),
                   Text('Hoàn tất đăng ký',
                       style: theme.textTheme.headlineSmall

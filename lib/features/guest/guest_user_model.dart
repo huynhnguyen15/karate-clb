@@ -15,6 +15,12 @@ enum GuestTrainingPurpose {
         (e) => e.name == v,
         orElse: () => GuestTrainingPurpose.other,
       );
+
+  static GuestTrainingPurpose? tryFrom(dynamic v) {
+    final raw = v?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+    return fromString(raw);
+  }
 }
 
 enum GuestTrainingExperience {
@@ -32,6 +38,12 @@ enum GuestTrainingExperience {
         (e) => e.name == v,
         orElse: () => GuestTrainingExperience.lessThan6m,
       );
+
+  static GuestTrainingExperience? tryFrom(dynamic v) {
+    final raw = v?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+    return fromString(raw);
+  }
 }
 
 class GuestUserModel {
@@ -42,8 +54,8 @@ class GuestUserModel {
   final String address;
   final String visa;
   final DateTime visaExpiredDate;
-  final GuestTrainingPurpose trainingPurpose;
-  final GuestTrainingExperience trainingExperience;
+  final GuestTrainingPurpose? trainingPurpose;
+  final GuestTrainingExperience? trainingExperience;
   final String role;
   final DateTime createdAt;
   final String? clubId;
@@ -59,8 +71,8 @@ class GuestUserModel {
     required this.address,
     required this.visa,
     required this.visaExpiredDate,
-    required this.trainingPurpose,
-    required this.trainingExperience,
+    this.trainingPurpose,
+    this.trainingExperience,
     this.role = 'member_user',
     required this.createdAt,
     this.clubId,
@@ -69,6 +81,29 @@ class GuestUserModel {
     this.regionName,
   });
 
+  factory GuestUserModel.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>? ?? {};
+    return GuestUserModel(
+      id: doc.id,
+      fullName: data['fullName'] as String? ?? '',
+      email: data['email'] as String? ?? '',
+      phoneNumber: data['phoneNumber'] as String? ?? '',
+      address: data['address'] as String? ?? '',
+      visa: data['visa'] as String? ?? '',
+      visaExpiredDate:
+          (data['visaExpiredDate'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      trainingPurpose: GuestTrainingPurpose.tryFrom(data['trainingPurpose']),
+      trainingExperience:
+          GuestTrainingExperience.tryFrom(data['trainingExperience']),
+      role: data['role'] as String? ?? 'member_user',
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      clubId: data['clubId'] as String?,
+      clubName: data['clubName'] as String?,
+      regionId: data['regionId'] as String?,
+      regionName: data['regionName'] as String?,
+    );
+  }
+
   Map<String, dynamic> toFirestore() => {
         'fullName': fullName,
         'email': email,
@@ -76,8 +111,9 @@ class GuestUserModel {
         'address': address,
         'visa': visa,
         'visaExpiredDate': Timestamp.fromDate(visaExpiredDate),
-        'trainingPurpose': trainingPurpose.name,
-        'trainingExperience': trainingExperience.name,
+        if (trainingPurpose != null) 'trainingPurpose': trainingPurpose!.name,
+        if (trainingExperience != null)
+          'trainingExperience': trainingExperience!.name,
         'role': role,
         'createdAt': Timestamp.fromDate(createdAt),
         if (clubId != null) 'clubId': clubId,

@@ -31,6 +31,7 @@ void main() {
       {'address': 'Tokyo'},
       {'visa': 'Kĩ sư', 'visaExpiredDate': '2028-03-31'},
       {'trainingPurpose': 'fitness', 'trainingExperience': 'oneYear'},
+      {'trainingPurpose': null, 'trainingExperience': null},
     ];
     for (final payload in payloads) {
       final data = sanitizeProfileUpdate(payload);

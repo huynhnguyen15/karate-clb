@@ -9,7 +9,7 @@ import '../auth/account_profile_validators.dart';
 import '../clubs/club_member_model.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
-import '../../shared/widgets/dojo_mark.dart';
+import '../../shared/widgets/club_logo.dart';
 import 'guest_user_model.dart';
 import 'guest_user_repository.dart';
 
@@ -34,8 +34,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
 
   DateTime? _visaExpiredDate;
   String? _selectedVisa;
-  GuestTrainingPurpose _purpose = GuestTrainingPurpose.fitness;
-  GuestTrainingExperience _experience = GuestTrainingExperience.lessThan6m;
+  GuestTrainingPurpose? _purpose;
+  GuestTrainingExperience? _experience;
   String? _selectedRegionId;
   ClubModel? _selectedClub;
   bool _obscurePass = true;
@@ -187,7 +187,7 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 children: [
-                  const DojoMark(patchSize: 56, beltWidth: 96),
+                  const ClubLogo(height: 96, patchSize: 56, beltWidth: 96),
                   const SizedBox(height: 12),
                   Text('Tạo tài khoản',
                       style: theme.textTheme.headlineSmall
@@ -441,38 +441,28 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
             const SizedBox(height: 12),
 
             // Mục đích tập luyện
-            DropdownButtonFormField<GuestTrainingPurpose>(
+            DropdownButtonFormField<GuestTrainingPurpose?>(
               initialValue: _purpose,
               decoration: const InputDecoration(
-                labelText: 'Mục đích tập luyện *',
+                labelText: 'Mục đích tập luyện',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.flag_outlined),
               ),
-              items: GuestTrainingPurpose.values
-                  .map((p) => DropdownMenuItem(
-                        value: p,
-                        child: Text(p.label),
-                      ))
-                  .toList(),
-              onChanged: (v) => setState(() => _purpose = v!),
+              items: accountPurposeDropdownItems(),
+              onChanged: (v) => setState(() => _purpose = v),
             ),
             const SizedBox(height: 16),
 
             // Thời gian đã tập luyện
-            DropdownButtonFormField<GuestTrainingExperience>(
+            DropdownButtonFormField<GuestTrainingExperience?>(
               initialValue: _experience,
               decoration: const InputDecoration(
-                labelText: 'Thời gian đã tập luyện *',
+                labelText: 'Thời gian đã tập luyện',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.timer_outlined),
               ),
-              items: GuestTrainingExperience.values
-                  .map((e) => DropdownMenuItem(
-                        value: e,
-                        child: Text(e.label),
-                      ))
-                  .toList(),
-              onChanged: (v) => setState(() => _experience = v!),
+              items: accountExperienceDropdownItems(),
+              onChanged: (v) => setState(() => _experience = v),
             ),
             const SizedBox(height: 24),
 
