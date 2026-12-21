@@ -44,6 +44,17 @@ const LEGACY_COACH = {
   email_verified: false,
 };
 const STRANGER = { uid: 'stranger-1', email: 'stranger@example.com', email_verified: true };
+const INVITEE = { uid: 'invitee-1', email: 'invitee@example.com', email_verified: true };
+const INVITEE_UNVERIFIED = {
+  uid: 'invitee-unverified',
+  email: 'invitee@example.com',
+  email_verified: false,
+};
+const OTHER_INVITEE = {
+  uid: 'invitee-2',
+  email: 'other-invitee@example.com',
+  email_verified: true,
+};
 
 let testEnv;
 
@@ -111,6 +122,16 @@ async function seed() {
       regionId: 'kanto',
       regionName: 'Kanto',
       createdAt: new Date('2024-01-01'),
+    });
+    await setDoc(doc(db, 'users', INVITEE.uid), {
+      role: 'member_user',
+      email: INVITEE.email,
+      fullName: 'Invitee',
+    });
+    await setDoc(doc(db, 'users', OTHER_INVITEE.uid), {
+      role: 'member_user',
+      email: OTHER_INVITEE.email,
+      fullName: 'Other Invitee',
     });
 
     await setDoc(doc(db, 'clubs', 'club-a'), {
@@ -242,6 +263,25 @@ async function seed() {
     await setDoc(doc(db, 'fund_expenses', 'fe-1'), {
       year: 2024,
       amount: 1000,
+    });
+
+    await setDoc(doc(db, 'coachInvites', `club-a_${INVITEE.email}`), {
+      clubId: 'club-a',
+      clubName: 'Club A',
+      email: INVITEE.email,
+      name: 'Invitee Coach',
+      invitedBy: ADMIN.uid,
+      invitedAt: new Date('2024-03-01'),
+      status: 'pending',
+    });
+    await setDoc(doc(db, 'coachInvites', `club-a_${OTHER_INVITEE.email}`), {
+      clubId: 'club-a',
+      clubName: 'Club A',
+      email: OTHER_INVITEE.email,
+      name: 'Other Invitee',
+      invitedBy: ADMIN.uid,
+      invitedAt: new Date('2024-03-02'),
+      status: 'pending',
     });
   });
 }
@@ -661,6 +701,156 @@ describe('coach', () => {
     const db = authed(COACH_A);
     await assertFails(
       updateDoc(doc(db, 'club-members', 'cm-pending'), { clubId: 'club-b' }),
+    );
+  });
+});
+
+describe('coach invites', () => {
+  const inviteId = `club-a_${INVITEE.email}`;
+  const otherInviteId = `club-a_${OTHER_INVITEE.email}`;
+
+  function invitePayload(email, name) {
+    return {
+      clubId: 'club-b',
+      clubName: 'Club B',
+      email,
+      name,
+      invitedBy: ADMIN.uid,
+      invitedAt: new Date('2024-04-01'),
+      status: 'pending',
+    };
+  }
+
+  it('admin tạo và huỷ lời mời', async () => {
+    const db = authed(ADMIN);
+    const newId = `club-b_${STRANGER.email}`;
+    await assertSucceeds(
+      setDoc(doc(db, 'coachInvites', newId), invitePayload(STRANGER.email, 'New Coach')),
+    );
+    await assertSucceeds(getDoc(doc(db, 'coachInvites', newId)));
+    await assertSucceeds(
+      getDocs(query(collection(db, 'coachInvites'), where('clubId', '==', 'club-a'))),
+    );
+    await assertSucceeds(deleteDoc(doc(db, 'coachInvites', newId)));
+  });
+
+  it('người được mời đọc được lời mời của mình, không đọc của người khác', async () => {
+    const db = authed(INVITEE);
+    await assertSucceeds(getDoc(doc(db, 'coachInvites', inviteId)));
+    await assertSucceeds(
+      getDocs(query(collection(db, 'coachInvites'), where('email', '==', INVITEE.email))),
+    );
+    await assertFails(getDoc(doc(db, 'coachInvites', otherInviteId)));
+    await assertFails(
+      getDocs(query(collection(db, 'coachInvites'), where('email', '==', OTHER_INVITEE.email))),
+    );
+  });
+
+  it('chấp nhận đúng cách thì thêm HLV được', async () => {
+    const db = authed(INVITEE);
+    await assertSucceeds(
+      updateDoc(doc(db, 'clubs', 'club-a'), {
+        coaches: [
+          { email: COACH_A.email, name: 'Coach A' },
+          { email: INVITEE.email, name: 'Invitee Coach' },
+        ],
+        coachEmails: [COACH_A.email, INVITEE.email],
+      }),
+    );
+    await assertSucceeds(deleteDoc(doc(db, 'coachInvites', inviteId)));
+  });
+
+  it('thêm email khác bị chặn', async () => {
+    const db = authed(INVITEE);
+    await assertFails(
+      updateDoc(doc(db, 'clubs', 'club-a'), {
+        coaches: [
+          { email: COACH_A.email, name: 'Coach A' },
+          { email: OTHER_INVITEE.email, name: 'Invitee Coach' },
+        ],
+        coachEmails: [COACH_A.email, OTHER_INVITEE.email],
+      }),
+    );
+  });
+
+  it('sửa tên CLB khi chấp nhận bị chặn', async () => {
+    const db = authed(INVITEE);
+    await assertFails(
+      updateDoc(doc(db, 'clubs', 'club-a'), {
+        name: 'Hacked',
+        coaches: [
+          { email: COACH_A.email, name: 'Coach A' },
+          { email: INVITEE.email, name: 'Invitee Coach' },
+        ],
+        coachEmails: [COACH_A.email, INVITEE.email],
+      }),
+    );
+  });
+
+  it('xoá HLV khác khi chấp nhận bị chặn', async () => {
+    const db = authed(INVITEE);
+    await assertFails(
+      updateDoc(doc(db, 'clubs', 'club-a'), {
+        coaches: [{ email: INVITEE.email, name: 'Invitee Coach' }],
+        coachEmails: [INVITEE.email],
+      }),
+    );
+  });
+
+  it('không có lời mời thì không tự thêm vào CLB', async () => {
+    const db = authed(STRANGER);
+    await assertFails(
+      updateDoc(doc(db, 'clubs', 'club-a'), {
+        coaches: [
+          { email: COACH_A.email, name: 'Coach A' },
+          { email: STRANGER.email, name: 'Stranger' },
+        ],
+        coachEmails: [COACH_A.email, STRANGER.email],
+      }),
+    );
+  });
+
+  it('email chưa xác minh không chấp nhận lời mời', async () => {
+    const db = authed(INVITEE_UNVERIFIED);
+    await assertFails(getDoc(doc(db, 'coachInvites', inviteId)));
+    await assertFails(
+      updateDoc(doc(db, 'clubs', 'club-a'), {
+        coaches: [
+          { email: COACH_A.email, name: 'Coach A' },
+          { email: INVITEE.email, name: 'Invitee Coach' },
+        ],
+        coachEmails: [COACH_A.email, INVITEE.email],
+      }),
+    );
+    await assertFails(deleteDoc(doc(db, 'coachInvites', inviteId)));
+  });
+
+  it('người lạ không đọc/ghi coachInvites', async () => {
+    const db = authed(STRANGER);
+    await assertFails(getDoc(doc(db, 'coachInvites', inviteId)));
+    await assertFails(
+      getDocs(query(collection(db, 'coachInvites'), where('clubId', '==', 'club-a'))),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, 'coachInvites', `club-a_${STRANGER.email}`),
+        invitePayload(STRANGER.email, 'Stranger'),
+      ),
+    );
+    await assertFails(
+      updateDoc(doc(db, 'coachInvites', inviteId), { status: 'pending' }),
+    );
+    await assertFails(deleteDoc(doc(db, 'coachInvites', inviteId)));
+  });
+
+  it('khách không đọc/ghi coachInvites', async () => {
+    const db = guest();
+    await assertFails(getDoc(doc(db, 'coachInvites', inviteId)));
+    await assertFails(
+      setDoc(
+        doc(db, 'coachInvites', `club-b_${STRANGER.email}`),
+        invitePayload(STRANGER.email, 'Guest'),
+      ),
     );
   });
 });
