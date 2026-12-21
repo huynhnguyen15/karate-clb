@@ -119,7 +119,7 @@ class AccountProfileFormFields extends StatelessWidget {
           textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
           decoration: const InputDecoration(
-            labelText: 'Số điện thoại *',
+            labelText: 'Số điện thoại',
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.phone_outlined),
             hintText: '09012345678',
@@ -138,6 +138,8 @@ class AccountProfileFormFields extends StatelessWidget {
             labelText: 'Địa chỉ *',
             border: OutlineInputBorder(),
             prefixIcon: Icon(Icons.home_outlined),
+            helperText: kAccountAddressPrivacyHelper,
+            helperMaxLines: 2,
           ),
           validator: validateAccountAddress,
         ),

@@ -50,7 +50,7 @@ class RegistrationModel {
     required this.id,
     required this.fullName,
     required this.email,
-    required this.phone,
+    this.phone = '',
     required this.address,
     required this.visaExpiry,
     required this.trainingPurpose,

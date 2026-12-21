@@ -27,6 +27,7 @@ void main() {
     final payloads = <Map<String, dynamic>>[
       {'fullName': 'Nguyễn Văn A'},
       {'phoneNumber': '09012345678'},
+      {'phoneNumber': ''},
       {'address': 'Tokyo'},
       {'visa': 'Kĩ sư', 'visaExpiredDate': '2028-03-31'},
       {'trainingPurpose': 'fitness', 'trainingExperience': 'oneYear'},

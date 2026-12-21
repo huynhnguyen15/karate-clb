@@ -148,7 +148,7 @@ Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút
 |---|---|
 | Họ và tên | Bắt buộc, không được trống |
 | Email | Regex `^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$` — hỗ trợ multi-level domain (`vti.com.vn`, `co.jp`) |
-| Số điện thoại | Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
+| Số điện thoại | Không bắt buộc. Để trống thì hợp lệ. Nếu nhập: Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
 | Địa chỉ | Bắt buộc, không được trống |
 | Loại visa | `DropdownButtonFormField<String>` — 5 lựa chọn cố định: Du học sinh, Kĩ sư, Thực tập sinh, Gino, Vĩnh trú |
 | Thời hạn visa | Date picker, bắt buộc, validate riêng ngoài `Form.validate()` |

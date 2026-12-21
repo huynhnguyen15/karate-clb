@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/widgets/dojo_mark.dart';
+import '../auth/account_profile_validators.dart';
 import 'registration_model.dart';
 import 'registration_provider.dart';
 
@@ -212,7 +213,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               controller: _phoneCtrl,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
-                labelText: 'Số điện thoại *',
+                labelText: 'Số điện thoại',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.phone_outlined),
                 hintText: '09x xxxx xxxx',
@@ -220,7 +221,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
-                  return 'Vui lòng nhập số điện thoại';
+                  return null;
                 }
                 final digits = v.trim().replaceAll(RegExp(r'\s'), '');
                 if (!_vnPhoneRegex.hasMatch(digits)) {
@@ -238,6 +239,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 labelText: 'Địa chỉ *',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.home_outlined),
+                helperText: kAccountAddressPrivacyHelper,
+                helperMaxLines: 2,
               ),
               maxLines: 2,
               validator: (v) => (v == null || v.trim().isEmpty)

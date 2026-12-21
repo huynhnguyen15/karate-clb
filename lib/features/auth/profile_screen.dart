@@ -729,6 +729,8 @@ class _AddressEditorState extends State<_AddressEditor> {
               labelText: 'Địa chỉ *',
               border: OutlineInputBorder(),
               prefixIcon: Icon(Icons.home_outlined),
+              helperText: kAccountAddressPrivacyHelper,
+              helperMaxLines: 2,
             ),
             validator: validateAccountAddress,
           ),

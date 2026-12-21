@@ -55,7 +55,7 @@ class GuestUserModel {
     required this.id,
     required this.fullName,
     required this.email,
-    required this.phoneNumber,
+    this.phoneNumber = '',
     required this.address,
     required this.visa,
     required this.visaExpiredDate,

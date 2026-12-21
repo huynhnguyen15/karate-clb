@@ -5,6 +5,9 @@ import '../guest/guest_user_model.dart';
 final accountEmailRegex = RegExp(r'^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$');
 final accountJpPhoneRegex = RegExp(r'^\d{11}$');
 
+const kAccountAddressPrivacyHelper =
+    'Thông tin cá nhân sẽ được bảo mật tuyệt đối';
+
 const kAccountVisaTypes = <String>[
   'Du học sinh',
   'Kĩ sư',
@@ -28,7 +31,7 @@ String? validateAccountEmail(String? v) {
 
 String? validateAccountPhone(String? v) {
   if (v == null || v.trim().isEmpty) {
-    return 'Vui lòng nhập số điện thoại';
+    return null;
   }
   if (!accountJpPhoneRegex.hasMatch(v.trim())) {
     return 'SĐT không hợp lệ — cần đúng 11 chữ số (VD: 09012345678)';

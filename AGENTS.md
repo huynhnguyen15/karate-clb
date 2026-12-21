@@ -112,7 +112,7 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 - `/` — Calendar view lịch tập (tạo/sửa/xóa session)
 - `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
 - `/register` — Danh sách đăng ký thành viên
-- `/admin/clubs` — Tạo CLB và tài khoản HLV (password mặc định: `karate123`)
+- `/admin/clubs` — Danh sách CLB (tên, khu vực, số HLV). Tạo CLB bằng sheet Tên + Khu vực, không tạo tài khoản Auth cho HLV
 - `/admin/groups` — Quản lý nhóm
 - `/admin/club-members` — Thành viên CLB (toàn hệ thống)
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
@@ -126,7 +126,7 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 |---|---|
 | Họ và tên | Bắt buộc, không được trống |
 | Email | Regex `^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$` — hỗ trợ multi-level domain (`vti.com.vn`, `co.jp`) |
-| Số điện thoại | Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
+| Số điện thoại | Không bắt buộc. Để trống thì hợp lệ. Nếu nhập: Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
 | Địa chỉ | Bắt buộc, không được trống |
 | Khu vực | Bắt buộc, chọn từ `clubsStreamProvider` (unique regionId) — auto-select Kanto |
 | Câu lạc bộ | Bắt buộc, lọc theo khu vực đã chọn — auto-select Akabane |
