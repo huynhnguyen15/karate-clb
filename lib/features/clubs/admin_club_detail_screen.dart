@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_page_header.dart';
 import '../../shared/widgets/profile_edit.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import '../auth/account_profile_validators.dart';
+import '../auth/auth_provider.dart';
 import 'chiho_constants.dart';
 import 'club_member_model.dart';
 import 'club_model.dart';
 import 'club_provider.dart';
 import 'club_repository.dart';
+import 'coach_invite_model.dart';
 
 const kLegacyCoachVerifyNote =
     'HLV cần đăng nhập bằng Google hoặc xác minh email để giữ quyền';
@@ -69,6 +72,8 @@ class AdminClubDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final clubAsync = ref.watch(clubByIdProvider(clubId));
     final members = ref.watch(allClubMembersStreamProvider).valueOrNull ?? [];
+    final invites =
+        ref.watch(clubCoachInvitesProvider(clubId)).valueOrNull ?? [];
     final memberCount =
         members.where((m) => m.clubId == clubId).length;
 
@@ -147,6 +152,32 @@ class AdminClubDetailScreen extends ConsumerWidget {
                           onEdit: () =>
                               _editCoach(context, ref, club, coach),
                         ),
+                      if (invites.isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                          child: Text(
+                            'Đang chờ xác nhận',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                        ),
+                        for (final invite in invites)
+                          _PendingInviteRow(
+                            invite: invite,
+                            onResend: () =>
+                                _resendInvite(context, ref, invite),
+                            onCancel: () =>
+                                _cancelInvite(context, ref, invite),
+                          ),
+                      ],
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: SizedBox(
@@ -320,13 +351,14 @@ class AdminClubDetailScreen extends ConsumerWidget {
   ) async {
     await showProfileEditSheet(
       context: context,
-      title: 'Thêm huấn luyện viên',
+      title: 'Mời huấn luyện viên',
       builder: (sheetContext, formKey, saving, setSaving, error, setError) {
         return _CoachEditor(
           formKey: formKey,
           saving: saving,
           error: error,
           showLegacyNote: club.usesLegacyCoachFields,
+          inviteMode: true,
           onClearError: () => setError(null),
           onSave: (name, email) => saveProfileSheet(
             context: context,
@@ -334,15 +366,86 @@ class AdminClubDetailScreen extends ConsumerWidget {
             setSaving: setSaving,
             setError: setError,
             errorMapper: _clubError,
-            action: () => ref.read(clubRepositoryProvider).addCoach(
+            successMessage: 'Đã gửi lời mời tới ${normalizeCoachEmail(email)}',
+            action: () => ref.read(coachInviteRepositoryProvider).createInvite(
                   clubId: club.id,
                   name: name,
                   email: email,
+                  invitedBy: ref.read(currentUidProvider) ?? '',
                 ),
           ),
         );
       },
     );
+  }
+
+  Future<void> _resendInvite(
+    BuildContext context,
+    WidgetRef ref,
+    CoachInviteModel invite,
+  ) async {
+    try {
+      await ref.read(coachInviteRepositoryProvider).resendInviteEmail(
+            clubId: invite.clubId,
+            email: invite.email,
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã gửi lại email tới ${invite.email}')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_clubError(e))),
+        );
+      }
+    }
+  }
+
+  Future<void> _cancelInvite(
+    BuildContext context,
+    WidgetRef ref,
+    CoachInviteModel invite,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Huỷ lời mời?'),
+        content: Text(
+          'Huỷ lời mời HLV gửi tới ${invite.email}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Không'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Huỷ lời mời'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(coachInviteRepositoryProvider).cancelInvite(
+            clubId: invite.clubId,
+            email: invite.email,
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã huỷ lời mời')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_clubError(e))),
+        );
+      }
+    }
   }
 
   Future<void> _addCoachFromMembers(
@@ -893,7 +996,7 @@ class _CoachMemberPickerSheetState
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Có thể thêm HLV bằng cách nhập email.',
+                                'Có thể mời HLV bằng email.',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -957,6 +1060,77 @@ class _CoachMemberPickerSheetState
   }
 }
 
+class _PendingInviteRow extends StatelessWidget {
+  final CoachInviteModel invite;
+  final VoidCallback onResend;
+  final VoidCallback onCancel;
+
+  const _PendingInviteRow({
+    required this.invite,
+    required this.onResend,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final name = invite.name.isEmpty ? 'HLV' : invite.name;
+    final invitedAt = invite.invitedAt.millisecondsSinceEpoch == 0
+        ? ''
+        : DateFormat('dd/MM/yyyy').format(invite.invitedAt);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 9, 16, 9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            name,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            invite.email,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (invitedAt.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Mời ngày $invitedAt',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: onResend,
+                child: const Text('Gửi lại email'),
+              ),
+              TextButton(
+                onPressed: onCancel,
+                child: Text(
+                  'Huỷ lời mời',
+                  style: TextStyle(color: Colors.red[400]),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CoachEditor extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final String initialName;
@@ -965,6 +1139,7 @@ class _CoachEditor extends StatefulWidget {
   final String? error;
   final bool showLegacyNote;
   final bool canRemove;
+  final bool inviteMode;
   final VoidCallback onClearError;
   final void Function(String name, String email) onSave;
   final VoidCallback? onRemove;
@@ -977,6 +1152,7 @@ class _CoachEditor extends StatefulWidget {
     required this.error,
     required this.showLegacyNote,
     this.canRemove = false,
+    this.inviteMode = false,
     required this.onClearError,
     required this.onSave,
     this.onRemove,
@@ -1040,11 +1216,13 @@ class _CoachEditorState extends State<_CoachEditor> {
             enabled: !widget.saving,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Email (Gmail) *',
-              border: OutlineInputBorder(),
-              prefixIcon: Icon(Icons.email_outlined),
-              helperText: 'HLV đăng nhập bằng Gmail này',
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.email_outlined),
+              helperText: widget.inviteMode
+                  ? 'Gửi lời mời. Người được mời xác nhận mới thành HLV.'
+                  : 'HLV đăng nhập bằng Gmail này',
             ),
             validator: validateAccountEmail,
           ),

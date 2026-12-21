@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../auth/auth_provider.dart';
 import '../clubs/club_provider.dart';
+import '../clubs/coach_invite_banner.dart';
 import 'schedule_provider.dart';
 import 'session_detail_sheet.dart';
 import 'holidays.dart';
@@ -70,6 +71,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     .clamp(40.0, 64.0);
             return Column(
           children: [
+            const CoachInviteBannerList(),
             if (isMember && !membership.isActive)
               _ClubStatusBanner(membership: membership),
             Padding(

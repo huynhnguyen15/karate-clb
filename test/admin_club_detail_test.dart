@@ -99,6 +99,9 @@ Future<void> _pumpDetail(
             members.where((m) => m.clubId == clubId).toList(),
           ),
         ),
+        clubCoachInvitesProvider.overrideWith(
+          (ref, clubId) => Stream.value(const []),
+        ),
         if (repository != null)
           clubRepositoryProvider.overrideWithValue(repository),
       ],
@@ -219,6 +222,9 @@ void main() {
             allClubMembersStreamProvider.overrideWith(
               (ref) => Stream.value(const <ClubMemberModel>[]),
             ),
+            clubCoachInvitesProvider.overrideWith(
+              (ref, clubId) => Stream.value(const []),
+            ),
           ],
           child: MaterialApp.router(
             theme: appTheme,
@@ -336,7 +342,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Chưa có thành viên đã duyệt'), findsOneWidget);
-    expect(find.text('Có thể thêm HLV bằng cách nhập email.'), findsOneWidget);
+    expect(find.text('Có thể mời HLV bằng email.'), findsOneWidget);
   });
 
   testWidgets('Nhập email vẫn mở form tên và email', (tester) async {
@@ -353,5 +359,9 @@ void main() {
 
     expect(find.text('Tên HLV *'), findsOneWidget);
     expect(find.text('Email (Gmail) *'), findsOneWidget);
+    expect(
+      find.text('Gửi lời mời. Người được mời xác nhận mới thành HLV.'),
+      findsOneWidget,
+    );
   });
 }

@@ -5,6 +5,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../core/config/app_config.dart';
 
+String normalizeInviteEmail(String email) => email.trim().toLowerCase();
+
 class AuthRepository {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final _users = FirebaseFirestore.instance.collection('users');
@@ -26,6 +28,34 @@ class AuthRepository {
 
   Future<void> sendPasswordReset(String email) async {
     await _auth.sendPasswordResetEmail(email: email);
+  }
+
+  bool isSignInWithEmailLink(String emailLink) {
+    if (emailLink.trim().isEmpty) return false;
+    return _auth.isSignInWithEmailLink(emailLink);
+  }
+
+  Future<void> sendSignInLinkToEmail({
+    required String email,
+    required String url,
+  }) async {
+    await _auth.sendSignInLinkToEmail(
+      email: normalizeInviteEmail(email),
+      actionCodeSettings: ActionCodeSettings(
+        url: url,
+        handleCodeInApp: true,
+      ),
+    );
+  }
+
+  Future<void> signInWithEmailLink({
+    required String email,
+    required String emailLink,
+  }) async {
+    await _auth.signInWithEmailLink(
+      email: normalizeInviteEmail(email),
+      emailLink: emailLink,
+    );
   }
 
   /// Signs in with Google. Returns `false` when the user cancels the flow.
