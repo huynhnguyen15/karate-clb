@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../clubs/club_join_request.dart';
+import '../clubs/club_model.dart';
+import '../clubs/club_provider.dart';
+import '../clubs/optional_club_picker.dart';
 import '../guest/guest_user_model.dart';
 import '../guest/guest_user_repository.dart';
 import 'account_profile_form.dart';
@@ -31,6 +35,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _obscurePass = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  bool _joinClubNow = false;
+  String? _selectedRegionId;
+  ClubModel? _selectedClub;
 
   @override
   void dispose() {
@@ -61,6 +68,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       _showError('Vui lòng chọn thời hạn visa');
       return;
     }
+    final clubError = validateOptionalClubJoin(
+      joinNow: _joinClubNow,
+      club: _selectedClub,
+    );
+    if (clubError != null) {
+      _showError(clubError);
+      return;
+    }
 
     setState(() => _isLoading = true);
     try {
@@ -88,13 +103,17 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         ),
       );
 
+      final joinResult = await joinClubAfterAccountCreated(
+        joinNow: _joinClubNow,
+        club: _selectedClub,
+        store: ref.read(clubMemberRepositoryProvider),
+        userId: uid,
+        memberName: fullName,
+        memberEmail: email,
+      );
+
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tạo tài khoản thành công.'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        _showAccountCreatedSnackBar(joinResult);
         context.go('/');
       }
     } on FirebaseAuthException catch (e) {
@@ -109,6 +128,30 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       _showError('Lỗi: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showAccountCreatedSnackBar(AfterSignupClubJoinResult result) {
+    final messenger = ScaffoldMessenger.of(context);
+    switch (result.status) {
+      case AfterSignupClubJoinStatus.skipped:
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Tạo tài khoản thành công.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      case AfterSignupClubJoinStatus.joined:
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(signupClubJoinSuccessMessage(result.clubName ?? '')),
+            backgroundColor: Colors.green,
+          ),
+        );
+      case AfterSignupClubJoinStatus.failed:
+        messenger.showSnackBar(
+          const SnackBar(content: Text(kSignupClubJoinFailedMessage)),
+        );
     }
   }
 
@@ -149,6 +192,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               onPickVisaDate: _pickVisaDate,
               onPurposeChanged: (v) => setState(() => _purpose = v),
               onExperienceChanged: (v) => setState(() => _experience = v),
+            ),
+            const SizedBox(height: 24),
+            OptionalClubPicker(
+              joinNow: _joinClubNow,
+              selectedRegionId: _selectedRegionId,
+              selectedClub: _selectedClub,
+              onJoinNowChanged: (v) => setState(() => _joinClubNow = v),
+              onRegionChanged: (v) => setState(() => _selectedRegionId = v),
+              onClubChanged: (v) => setState(() => _selectedClub = v),
             ),
             const SizedBox(height: 32),
             FilledButton.icon(

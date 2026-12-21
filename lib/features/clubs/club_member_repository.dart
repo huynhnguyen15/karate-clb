@@ -2,16 +2,36 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../shared/firestore_error.dart';
+import 'club_join_request.dart';
 import 'club_member_model.dart';
+import 'club_model.dart';
 
-class ClubMemberRepository {
+class ClubMemberRepository implements ClubMemberJoinStore {
   final _collection =
       FirebaseFirestore.instance.collection('club-members');
 
+  @override
   Future<void> addMember(ClubMemberModel member) async {
     await _collection.add(member.toFirestore());
   }
 
+  /// Gửi đăng ký pending. Dùng chung `/club/join`, `/signup`, `/onboarding`.
+  Future<void> requestPendingJoin({
+    required String userId,
+    required String memberName,
+    required String memberEmail,
+    required ClubModel club,
+  }) {
+    return requestPendingClubJoin(
+      store: this,
+      userId: userId,
+      memberName: memberName,
+      memberEmail: memberEmail,
+      club: club,
+    );
+  }
+
+  @override
   Future<ClubMemberModel?> findByEmail(String email) async {
     final trimmed = email.trim();
     if (trimmed.isEmpty) return null;
@@ -41,6 +61,7 @@ class ClubMemberRepository {
     }
   }
 
+  @override
   Future<ClubMemberModel?> findByUserId(String userId) async {
     if (userId.isEmpty) return null;
     final snap =

@@ -7,7 +7,7 @@ import '../../shared/firestore_error.dart';
 import '../../shared/widgets/app_drawer.dart';
 import '../auth/account_profile_form.dart';
 import '../auth/auth_provider.dart';
-import 'club_member_model.dart';
+import 'club_join_request.dart';
 import 'club_model.dart';
 import 'club_picker_fields.dart';
 import 'club_provider.dart';
@@ -28,7 +28,7 @@ class _ClubJoinScreenState extends ConsumerState<ClubJoinScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedClub == null) {
-      _showError('Vui lòng chọn câu lạc bộ');
+      _showError(kClubJoinNeedClub);
       return;
     }
 
@@ -42,43 +42,19 @@ class _ClubJoinScreenState extends ConsumerState<ClubJoinScreen> {
     setState(() => _isLoading = true);
     try {
       final repo = ref.read(clubMemberRepositoryProvider);
-      final existing = await repo.findByUserId(user.uid);
-      if (existing != null &&
-          (existing.status == 'pending' || existing.status == 'active')) {
-        _showError(existing.status == 'pending'
-            ? 'Bạn đã gửi đăng ký và đang chờ duyệt.'
-            : 'Bạn đã là thành viên câu lạc bộ.');
-        return;
-      }
-
       final email = (profile['email'] as String?)?.trim().isNotEmpty == true
           ? (profile['email'] as String).trim()
           : (user.email ?? '');
-      final byEmail = await repo.findByEmail(email);
-      if (byEmail != null &&
-          (byEmail.status == 'pending' || byEmail.status == 'active')) {
-        _showError('Email này đã có hồ sơ câu lạc bộ.');
-        return;
-      }
-
       final club = _selectedClub!;
       final fullName = (profile['fullName'] as String?)?.trim().isNotEmpty == true
           ? (profile['fullName'] as String).trim()
           : (user.displayName ?? '');
 
-      await repo.addMember(
-        ClubMemberModel(
-          id: '',
-          clubId: club.id,
-          clubName: club.name,
-          regionId: club.regionId,
-          regionName: club.regionName,
-          userId: user.uid,
-          memberName: fullName,
-          memberEmail: email,
-          status: 'pending',
-          joinedAt: DateTime.now(),
-        ),
+      await repo.requestPendingJoin(
+        userId: user.uid,
+        memberName: fullName,
+        memberEmail: email,
+        club: club,
       );
 
       if (mounted) {
@@ -90,6 +66,8 @@ class _ClubJoinScreenState extends ConsumerState<ClubJoinScreen> {
         );
         context.go('/');
       }
+    } on ClubJoinException catch (e) {
+      _showError(e.message);
     } catch (e) {
       _showError(friendlyFirestoreError(e));
     } finally {
