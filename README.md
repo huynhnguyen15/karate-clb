@@ -21,7 +21,7 @@ Giá trị cấu hình đọc lúc biên dịch qua `--dart-define-from-file`. C
 
 Flavor Android/iOS: `dev` dùng Firebase `kafinit-dev` và application id có hậu tố `.dev`; `prod` giữ id hiện tại và Firebase `clb-app-334c2`. Web không có flavor.
 
-Lời mời HLV gửi Firebase Auth email link tới `INVITE_URL/#/coach-invite?clubId=...&email=...`. Prod dùng `https://akabane.finit.com.vn`. Dev dùng `https://kafinit-dev.web.app`: cần bật web hosting và thêm domain đó vào Authorized domains thì link mới mở được app. Trong Firebase Console cũng cần bật Email/Password và Email link (passwordless sign-in).
+Lời mời HLV gửi Firebase Auth email link tới `INVITE_URL/#/coach-invite?clubId=...&email=...`. Prod dùng `https://akabane.finit.com.vn`. Dev dùng `https://kafinit-dev.pages.dev`: thêm domain đó vào Authorized domains thì link mới mở được app. Trong Firebase Console cũng cần bật Email/Password và Email link (passwordless sign-in).
 
 Chạy local:
 
@@ -40,13 +40,17 @@ flutter build web --release --dart-define-from-file=config/prod.json
 
 ### Build/deploy web
 
-Web host trên Cloudflare Pages (`clb-app-334c2`, https://akabane.finit.com.vn). Deploy từ gốc repo:
+Web prod host trên Cloudflare Pages (`clb-app-334c2`, https://akabane.finit.com.vn). Web dev host trên Cloudflare Pages (`kafinit-dev`, https://kafinit-dev.pages.dev). Deploy từ gốc repo:
 
 ```bash
 ./scripts/deploy_web.sh
+./scripts/deploy_web.sh prod
+./scripts/deploy_web.sh dev
 ```
 
-`clb-app-334c2.web.app` chỉ chuyển hướng 301 sang tên miền trên. Chỉ chạy `firebase deploy --only hosting --project prod` khi đổi redirect. Khi đổi `firestore.rules`, deploy rules cùng lúc với web mới.
+Không truyền tham số hoặc truyền `prod` thì build với `config/prod.json` và deploy project `clb-app-334c2`. Truyền `dev` thì build với `config/dev.json` và deploy project `kafinit-dev` (branch `main`).
+
+`kafinit-dev.web.app` và `clb-app-334c2.web.app` chỉ chuyển hướng. Redirect phải chừa `/__/*` cho Firebase Auth (áp dụng cả `kafinit-dev.web.app`). Chỉ chạy `firebase deploy --only hosting --project dev` hoặc `--project prod` khi đổi redirect. Khi đổi `firestore.rules`, deploy rules riêng bằng `firebase deploy --only firestore:rules --project dev` hoặc `--project prod`, cùng lúc với web mới.
 
 ### Khóa ký Android (Play Store)
 
