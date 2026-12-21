@@ -446,19 +446,19 @@ class AdminClubDetailScreen extends ConsumerWidget {
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Huỷ lời mời?'),
         content: Text(
           'Huỷ lời mời HLV gửi tới ${invite.email}?',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Không'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Huỷ lời mời'),
           ),
         ],
@@ -529,18 +529,18 @@ class AdminClubDetailScreen extends ConsumerWidget {
             if (nextEmail != coach.email) {
               final confirmed = await showDialog<bool>(
                 context: sheetContext,
-                builder: (_) => AlertDialog(
+                builder: (dialogContext) => AlertDialog(
                   title: const Text('Đổi email HLV?'),
                   content: Text(
                     '${coach.email} sẽ mất quyền HLV của CLB này, $nextEmail sẽ có quyền',
                   ),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.pop(sheetContext, false),
+                      onPressed: () => Navigator.pop(dialogContext, false),
                       child: const Text('Huỷ'),
                     ),
                     FilledButton(
-                      onPressed: () => Navigator.pop(sheetContext, true),
+                      onPressed: () => Navigator.pop(dialogContext, true),
                       child: const Text('Đổi'),
                     ),
                   ],
@@ -566,20 +566,20 @@ class AdminClubDetailScreen extends ConsumerWidget {
           onRemove: () async {
             final confirmed = await showDialog<bool>(
               context: sheetContext,
-              builder: (_) => AlertDialog(
+              builder: (dialogContext) => AlertDialog(
                 title: const Text('Gỡ khỏi câu lạc bộ?'),
                 content: Text(
                   'Gỡ ${coach.name.isEmpty ? coach.email : coach.name} khỏi câu lạc bộ?',
                 ),
                 actions: [
                   TextButton(
-                    onPressed: () => Navigator.pop(sheetContext, false),
+                    onPressed: () => Navigator.pop(dialogContext, false),
                     child: const Text('Huỷ'),
                   ),
                   FilledButton(
                     style: FilledButton.styleFrom(
                         backgroundColor: Colors.red[400]),
-                    onPressed: () => Navigator.pop(sheetContext, true),
+                    onPressed: () => Navigator.pop(dialogContext, true),
                     child: const Text('Gỡ'),
                   ),
                 ],
@@ -615,19 +615,19 @@ class AdminClubDetailScreen extends ConsumerWidget {
         : '';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Xoá câu lạc bộ?'),
         content: Text(
           'Xoá CLB "${club.name}"?$extra Hành động này không thể hoàn tác.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Hủy'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Xoá'),
           ),
         ],
@@ -1043,16 +1043,16 @@ class _CoachMemberPickerSheetState
         : member.memberName.trim();
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Thêm huấn luyện viên?'),
         content: Text('Thêm $name làm HLV của ${widget.club.name}?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Huỷ'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Thêm'),
           ),
         ],
