@@ -9,7 +9,7 @@ import '../auth/account_profile_validators.dart';
 import '../clubs/club_member_model.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
-import '../../shared/widgets/dojo_mark.dart';
+import '../../shared/widgets/club_logo.dart';
 import 'guest_user_model.dart';
 import 'guest_user_repository.dart';
 
@@ -187,7 +187,7 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 children: [
-                  const DojoMark(patchSize: 56, beltWidth: 96),
+                  const ClubLogo(height: 96, patchSize: 56, beltWidth: 96),
                   const SizedBox(height: 12),
                   Text('Tạo tài khoản',
                       style: theme.textTheme.headlineSmall

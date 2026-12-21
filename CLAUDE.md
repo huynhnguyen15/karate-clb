@@ -101,7 +101,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 
 **Guest:**
 - `/` — Lịch tập công khai (`/guest/schedules` redirect về `/`)
-- `/login` — Đăng nhập (email/mật khẩu; Google Sign-In chỉ trên dev)
+- `/login` — Đăng nhập (email/mật khẩu; Google Sign-In khi `ENABLE_GOOGLE_SIGN_IN=true`). Web dùng logo KAVIJA Akabane qua `ClubLogo`.
 - `/signup` — Đăng ký tài khoản (`/guest/register` redirect về `/signup`)
 - `/logged-out` — Màn sau khi đăng xuất; nút Đóng về `/`
 
@@ -159,9 +159,9 @@ Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút
 
 **Tab navigation:** Tất cả `TextFormField` có `textInputAction: TextInputAction.next` + `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()`. Field cuối (`Xác nhận mật khẩu`) dùng `TextInputAction.done`.
 
-### Google Sign-In (chỉ môi trường dev)
+### Google Sign-In
 
-Bật khi `AppConfig.enableGoogleSignIn` (`ENABLE_GOOGLE_SIGN_IN=true` và `APP_ENV=dev` trong `config/dev.json`). Bản prod ẩn nút Google.
+Bật theo `ENABLE_GOOGLE_SIGN_IN` (`AppConfig.enableGoogleSignIn`). Dev và prod đều bật. App iOS/Android prod còn thiếu OAuth client.
 
 1. Màn `/login`: nút **Đăng nhập bằng Google** (OutlinedButton) dưới form email/mật khẩu.
 2. Web: `FirebaseAuth.signInWithPopup(GoogleAuthProvider())`. Android/iOS: `google_sign_in` lấy idToken → `GoogleAuthProvider.credential` → `signInWithCredential`. User huỷ thì không hiện lỗi.

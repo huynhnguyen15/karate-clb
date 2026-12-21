@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../shared/widgets/dojo_mark.dart';
+import '../../shared/widgets/club_logo.dart';
 import '../auth/account_profile_validators.dart';
 import 'registration_model.dart';
 import 'registration_provider.dart';
@@ -156,7 +156,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: Column(
                 children: [
-                  const DojoMark(patchSize: 56, beltWidth: 96),
+                  const ClubLogo(height: 96, patchSize: 56, beltWidth: 96),
                   const SizedBox(height: 12),
                   Text('CLB Karate',
                       style: theme.textTheme.headlineSmall
