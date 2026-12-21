@@ -13,7 +13,7 @@
         "type": 301
       },
       {
-        "source": "/:path*",
+        "regex": "^/(?P<path>[^_].*|_[^_].*|_)$",
         "destination": "https://akabane.finit.com.vn/:path",
         "type": 301
       }
