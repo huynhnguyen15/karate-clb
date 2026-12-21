@@ -10,6 +10,7 @@ Giá trị cấu hình đọc lúc biên dịch qua `--dart-define-from-file`. C
 |---|---|---|
 | `APP_ENV` | `dev` | Tên môi trường (`dev` hoặc `prod`) |
 | `LIBRARY_URL` | `https://thuviennhovietnhat.jp/` | URL thư viện mở từ app |
+| `INVITE_URL` | `https://kafinit-dev.web.app` | Origin trong email link mời HLV (`/#/coach-invite?...`) |
 
 | File | Dùng khi |
 |---|---|
@@ -19,6 +20,8 @@ Giá trị cấu hình đọc lúc biên dịch qua `--dart-define-from-file`. C
 | `android/key.properties.example` | Mẫu khóa ký Android. Copy thành `android/key.properties` (không commit) |
 
 Flavor Android/iOS: `dev` dùng Firebase `kafinit-dev` và application id có hậu tố `.dev`; `prod` giữ id hiện tại và Firebase `clb-app-334c2`. Web không có flavor.
+
+Lời mời HLV gửi Firebase Auth email link tới `INVITE_URL/#/coach-invite?clubId=...&email=...`. Prod dùng `https://akabane.finit.com.vn`. Dev dùng `https://kafinit-dev.web.app`: cần bật web hosting và thêm domain đó vào Authorized domains thì link mới mở được app. Trong Firebase Console cũng cần bật Email/Password và Email link (passwordless sign-in).
 
 Chạy local:
 

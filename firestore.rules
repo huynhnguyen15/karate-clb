@@ -192,9 +192,87 @@ service cloud.firestore {
       );
     }
 
+    function coachInvitePath(clubId) {
+      return /databases/$(database)/documents/coachInvites/$(clubId + '_' + myEmail());
+    }
+
+    function clubCoachList(data) {
+      return data.keys().hasAny(['coaches']) && data.get('coaches', []) is list
+        ? data.get('coaches', [])
+        : (
+          data.get('coachEmail', '') is string
+            && data.get('coachEmail', '').size() > 0
+            ? [{
+                'email': data.get('coachEmail', '').lower(),
+                'name': data.get('coachName', '')
+              }]
+            : []
+        );
+    }
+
+    function clubCoachEmailList(data) {
+      return data.keys().hasAny(['coachEmails']) && data.get('coachEmails', []) is list
+        ? data.get('coachEmails', [])
+        : (
+          data.get('coachEmail', '') is string
+            && data.get('coachEmail', '').size() > 0
+            ? [data.get('coachEmail', '').lower()]
+            : []
+        );
+    }
+
+    // Người được mời: chỉ thêm đúng email đã xác minh của mình khi còn lời mời pending.
+    function inviteeAcceptsCoach(clubId) {
+      let invitePath = coachInvitePath(clubId);
+      let oldEmails = resource != null ? clubCoachEmailList(resource.data) : [];
+      let oldCoaches = resource != null ? clubCoachList(resource.data) : [];
+      let newEmails = request.resource.data.get('coachEmails', []);
+      let newCoaches = request.resource.data.get('coaches', []);
+      return myEmail() != ''
+        && resource != null
+        && exists(invitePath)
+        && get(invitePath).data.get('status', '') == 'pending'
+        && get(invitePath).data.get('email', '') == myEmail()
+        && get(invitePath).data.get('clubId', '') == clubId
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['coaches', 'coachEmails'])
+        && oldEmails is list
+        && oldCoaches is list
+        && newEmails is list
+        && newCoaches is list
+        && !(myEmail() in oldEmails)
+        && newEmails == oldEmails.concat([myEmail()])
+        && newCoaches == oldCoaches.concat([{
+             'email': myEmail(),
+             'name': get(invitePath).data.get('name', '')
+           }]);
+    }
+
+    function canReadCoachInvite() {
+      return isAdmin()
+        || (
+          myEmail() != ''
+          && resource != null
+          && resource.data.get('email', '') == myEmail()
+        );
+    }
+
+    function inviteeDeletesOwnInvite() {
+      return myEmail() != ''
+        && resource != null
+        && resource.data.get('email', '') == myEmail();
+    }
+
     match /clubs/{clubId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || inviteeAcceptsCoach(clubId);
+    }
+
+    match /coachInvites/{inviteId} {
+      allow read: if canReadCoachInvite();
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin() || inviteeDeletesOwnInvite();
     }
 
     match /sessions/{sessionId} {

@@ -104,10 +104,12 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/login` — Đăng nhập (email/mật khẩu; Google Sign-In khi `ENABLE_GOOGLE_SIGN_IN=true`). Web dùng logo KAVIJA Akabane qua `ClubLogo`.
 - `/signup` — Đăng ký tài khoản (`/guest/register` redirect về `/signup`)
 - `/logged-out` — Màn sau khi đăng xuất; nút Đóng về `/`
+- `/coach-invite` — Lời mời HLV (không cần đăng nhập để vào). Mở từ email link; xác nhận Đồng ý / Từ chối
 
 **Đã đăng nhập nhưng chưa có hồ sơ `users/{uid}`:**
 - `/onboarding` — Hoàn tất hồ sơ tài khoản (sau Google Sign-In hoặc tài khoản chưa có doc). Có thể chọn CLB không bắt buộc, giống `/signup`.
 - HLV lần đầu: email nằm trong `coachEmails` và `emailVerified == true` thì tự tạo hồ sơ tối thiểu (`fullName` từ tên trong CLB, email, role `member_user`, `createdAt`) và bỏ qua `/onboarding`.
+- `/coach-invite` vẫn vào được khi chưa có hồ sơ, để người được mời Đồng ý / Từ chối trước. Sau khi chấp nhận, bootstrap HLV tạo hồ sơ nếu email đã nằm trong `coachEmails`.
 
 **Thành viên (`member_user`):**
 - `/` — Lịch tập. Đã vào CLB: lịch công khai vùng + lịch nhóm. Chưa vào CLB / chờ duyệt: lịch công khai như khách + banner
@@ -115,6 +117,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/club/join` — Đăng ký vào CLB (tạo `club-members` status=`pending`)
 - `/groups/pick` — Nhóm của tôi (khi đã vào CLB)
 - `/profile` — Thông tin cá nhân (xem/sửa từng mục)
+- Lời mời HLV pending (email đã xác minh): thẻ Đồng ý / Từ chối ở đầu lịch tập và `/profile`
 
 **Huấn luyện viên (`coach`):**
 - `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa trong CLB đang chọn)
@@ -131,7 +134,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
 - `/register` — Danh sách đăng ký thành viên
 - `/admin/clubs` — Danh sách CLB (tên, khu vực, số HLV). Tạo CLB bằng sheet Tên + Khu vực, không tạo tài khoản Auth cho HLV
-- `/admin/clubs/:id` — Đổi tên/khu vực, thêm/sửa/gỡ HLV (kể cả đổi email), xoá CLB
+- `/admin/clubs/:id` — Đổi tên/khu vực, thêm HLV từ thành viên đã duyệt của CLB hoặc mời bằng email, sửa/gỡ HLV (kể cả đổi email), xoá CLB. Chọn từ thành viên: `club-members` status=`active` của CLB đó (`clubMembersStreamProvider`), ẩn email đã có trong `coachEmails`; xác nhận rồi gọi `addCoach` (email trim + lowercase, tên lấy `memberName`). Nhập email: tạo `coachInvites/{clubId}_{email}` status=`pending` rồi `sendSignInLinkToEmail`; không ghi `coaches`/`coachEmails`. Dưới danh sách HLV, mục **Đang chờ xác nhận** liệt kê lời mời pending (tên, email, ngày mời) với **Gửi lại email** và **Huỷ lời mời**
 - `/admin/groups` — Quản lý nhóm
 - `/admin/club-members` — Thành viên CLB (toàn hệ thống)
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
@@ -231,6 +234,8 @@ Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ 
 
 - 1 CLB có nhiều HLV, 1 HLV đứng nhiều CLB.
 - Không tạo tài khoản Auth / mật khẩu / email đặt mật khẩu khi thêm HLV.
+- Admin thêm HLV từ `/admin/clubs/:id`: chọn thành viên đã duyệt thì gọi `addCoach` ngay. Nhập email thì tạo lời mời `coachInvites/{clubId}_{emailLower}` `{clubId, clubName, email, name, invitedBy, invitedAt, status: pending}` và gửi Firebase Auth email link (`INVITE_URL/#/coach-invite?clubId=...&email=...`). Email đã là HLV thì không mời. Đã có lời mời pending thì gửi lại email.
+- Người được mời mở `/coach-invite` (email link hoặc đã đăng nhập đúng email đã xác minh, kể cả Google). Đồng ý: transaction thêm `{email, name}` vào `coaches`/`coachEmails` và xoá lời mời. Từ chối: xoá lời mời. Chưa có `users/{uid}` thì bootstrap HLV hiện có tạo hồ sơ tối thiểu sau khi email đã nằm trong `coachEmails`.
 - Thêm/sửa/gỡ HLV dùng transaction. Lần đầu sửa danh sách HLV của CLB cũ thì ghi `coaches`/`coachEmails` và xoá 3 trường cũ.
 - Đổi tên/khu vực CLB cập nhật `clubName`/`regionId`/`regionName` trên `club-members` và `users` cùng `clubId`, batch tối đa 500 thao tác.
 - Quyền HLV theo `coachEmails` chỉ khi `emailVerified == true`. Gỡ khỏi CLB thì mất quyền ngay, không cần sửa `users/{uid}`.
@@ -248,13 +253,14 @@ Rules mặc định **cấm**. `myEmail()` chỉ có giá trị khi `email_verif
 | `sessions` | Public | Admin; hoặc HLV của `clubId` trên document cũ **và** mới. Không có `clubId`: chỉ admin |
 | `groups` | Public | Như `sessions`. Thành viên chỉ được tự xoá uid của mình khỏi `memberIds` |
 | `announcements` | Public | Như `sessions` |
-| `clubs` | Public | Admin. Document: `coaches[{email,name}]`, `coachEmails[]`; trường cũ `coachEmail`/`coachName`/`coachUid` chỉ đọc |
+| `clubs` | Public | Admin. Người được mời chỉ update `coaches`/`coachEmails` khi còn `coachInvites/{clubId}_{myEmail()}` pending: thêm đúng `myEmail()` và `invite.name`. Document: `coaches[{email,name}]`, `coachEmails[]`; trường cũ `coachEmail`/`coachName`/`coachUid` chỉ đọc |
+| `coachInvites` | Admin, hoặc `email == myEmail()` | Create/update/delete: admin. Delete: người được mời (`email == myEmail()`) |
 | `users` | Chính mình, admin | Create: chính mình, `role=member_user`, không có clubId/clubName/regionId/regionName. Update: chính mình không đổi role/email/CLB/createdAt; admin mọi trường; HLV chỉ 4 trường CLB khi duyệt vào CLB mình đứng. Delete: chính mình, admin |
 | `club-members` | Chính mình (`userId` hoặc `memberEmail==myEmail()`), admin, HLV của `clubId` | Create: đã đăng nhập, `userId==uid`, `status=pending`. Update: admin; HLV của clubId (không đổi clubId/userId); chính mình chỉ `memberName`. Delete: admin, HLV của clubId, chính mình |
 | `registrations` | Admin | Create: public. Update/Delete: admin. ⚠️ Legacy |
 | `fund_members`, `fund_expenses` | Admin | Admin |
 
-List query phải tự thoả rules (Firestore không lọc hộ). Admin: `club-members` `orderBy joinedAt`; `users`/`club-members` `where clubId`. HLV: `club-members` `where clubId == CLB đang chọn` (`membersStream` / `clubMembersStreamProvider`). Thành viên: `where userId == uid`; `findByEmail` chỉ khi email đã xác minh.
+List query phải tự thoả rules (Firestore không lọc hộ). Admin: `club-members` `orderBy joinedAt`; `users`/`club-members` `where clubId`; `coachInvites` `where clubId`. HLV: `club-members` `where clubId == CLB đang chọn` (`membersStream` / `clubMembersStreamProvider`). Thành viên: `where userId == uid`; `findByEmail` chỉ khi email đã xác minh. Người được mời: `coachInvites` `where email == myEmail()`.
 
 **Cloud Functions** (`functions/index.js`):
 - `notifyOnSessionChange` — FCM tới topic `schedule_updates` khi session thay đổi

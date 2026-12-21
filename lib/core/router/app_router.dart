@@ -18,6 +18,7 @@ import '../../features/clubs/admin_club_member_screen.dart';
 import '../../features/clubs/admin_club_screen.dart';
 import '../../features/clubs/club_join_screen.dart';
 import '../../features/clubs/club_provider.dart';
+import '../../features/clubs/coach_invite_screen.dart';
 import '../../features/coach/coach_group_screen.dart';
 import '../../features/coach/coach_member_screen.dart';
 import '../../features/coach/coach_registration_screen.dart';
@@ -78,7 +79,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final hasProfile = profileAsync.valueOrNull != null;
       if (!hasProfile) {
         if (ref.read(coachBootstrapPendingProvider)) return null;
-        if (loc == '/onboarding') return null;
+        if (loc == '/onboarding' || loc == '/coach-invite') return null;
         return '/onboarding';
       }
 
@@ -121,6 +122,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/club/join',
         builder: (context, state) => const ClubJoinScreen(),
+      ),
+      GoRoute(
+        path: '/coach-invite',
+        builder: (context, state) => CoachInviteScreen(
+          clubId: state.uri.queryParameters['clubId'] ?? '',
+          email: state.uri.queryParameters['email'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/announcements',

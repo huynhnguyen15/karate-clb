@@ -9,6 +9,8 @@ import 'club_member_repository.dart';
 import 'club_model.dart';
 import 'club_repository.dart';
 import 'coach_access.dart';
+import 'coach_invite_model.dart';
+import 'coach_invite_repository.dart';
 
 final clubRepositoryProvider = Provider<ClubRepository>((ref) {
   return ClubRepository();
@@ -21,6 +23,34 @@ final clubsStreamProvider = StreamProvider<List<ClubModel>>((ref) {
 final clubByIdProvider =
     StreamProvider.family<ClubModel?, String>((ref, clubId) {
   return ref.watch(clubRepositoryProvider).clubStream(clubId);
+});
+
+final coachInviteRepositoryProvider = Provider<CoachInviteRepository>((ref) {
+  return CoachInviteRepository(
+    authRepository: ref.watch(authRepositoryProvider),
+  );
+});
+
+/// Lời mời HLV pending của một CLB. Chỉ admin.
+final clubCoachInvitesProvider =
+    StreamProvider.family<List<CoachInviteModel>, String>((ref, clubId) {
+  if (clubId.isEmpty) return Stream.value(const <CoachInviteModel>[]);
+  if (!ref.watch(isAdminProvider)) {
+    return Stream.value(const <CoachInviteModel>[]);
+  }
+  return ref.watch(coachInviteRepositoryProvider).invitesForClub(clubId);
+});
+
+/// Lời mời HLV pending gửi tới email đã xác minh của user đang đăng nhập.
+final myPendingCoachInvitesProvider =
+    StreamProvider<List<CoachInviteModel>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null || !user.emailVerified) {
+    return Stream.value(const <CoachInviteModel>[]);
+  }
+  final email = normalizeCoachEmail(user.email);
+  if (email.isEmpty) return Stream.value(const <CoachInviteModel>[]);
+  return ref.watch(coachInviteRepositoryProvider).invitesForEmail(email);
 });
 
 final clubMemberRepositoryProvider = Provider<ClubMemberRepository>((ref) {

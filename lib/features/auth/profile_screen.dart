@@ -11,6 +11,7 @@ import '../../shared/widgets/profile_edit.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
+import '../clubs/coach_invite_banner.dart';
 import '../guest/guest_user_model.dart';
 import 'account_deletion.dart';
 import 'account_deletion_sheet.dart';
@@ -93,6 +94,7 @@ class ProfileScreen extends ConsumerWidget {
                   return ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
+                      const CoachInviteBannerList(),
                       ProfileInfoField(
                         label: 'Họ và tên',
                         value: _displayName(profile, user),

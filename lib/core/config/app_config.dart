@@ -32,4 +32,10 @@ class AppConfig {
     'GOOGLE_SERVER_CLIENT_ID',
     defaultValue: '',
   );
+
+  /// Origin dùng trong email link mời HLV (`/#/coach-invite?...`).
+  static const String inviteUrl = String.fromEnvironment(
+    'INVITE_URL',
+    defaultValue: 'https://kafinit-dev.web.app',
+  );
 }

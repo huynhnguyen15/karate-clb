@@ -1,5 +1,6 @@
 {
   "APP_ENV": "prod",
   "LIBRARY_URL": "https://thuviennhovietnhat.jp/",
-  "ENABLE_GOOGLE_SIGN_IN": true
+  "ENABLE_GOOGLE_SIGN_IN": true,
+  "INVITE_URL": "https://akabane.finit.com.vn"
 }
