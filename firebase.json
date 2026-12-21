@@ -8,6 +8,11 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "redirects": [
       {
+        "source": "/",
+        "destination": "https://akabane.finit.com.vn/",
+        "type": 301
+      },
+      {
         "source": "/:path*",
         "destination": "https://akabane.finit.com.vn/:path",
         "type": 301
