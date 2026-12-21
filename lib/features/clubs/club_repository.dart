@@ -63,6 +63,7 @@ class ClubRepository {
     await _collection
         .doc(clubId)
         .update({'colorValue': colorValue}).timeout(kClubWriteTimeout);
+    await _propagateClubColor(clubId: clubId, colorValue: colorValue);
   }
 
   Future<void> updateClubInfo({
@@ -166,6 +167,27 @@ class ClubRepository {
       }
       tx.update(ref, payload);
     }).timeout(kClubWriteTimeout);
+  }
+
+  Future<void> _propagateClubColor({
+    required String clubId,
+    required int colorValue,
+  }) async {
+    final sessions = await _db
+        .collection('sessions')
+        .where('clubId', isEqualTo: clubId)
+        .get();
+    final refs = sessions.docs.map((d) => d.reference).toList();
+    for (var i = 0; i < refs.length; i += kFirestoreBatchLimit) {
+      final end = (i + kFirestoreBatchLimit < refs.length)
+          ? i + kFirestoreBatchLimit
+          : refs.length;
+      final batch = _db.batch();
+      for (final ref in refs.sublist(i, end)) {
+        batch.update(ref, {'clubColorValue': colorValue});
+      }
+      await batch.commit();
+    }
   }
 
   Future<void> _propagateClubIdentity({
