@@ -106,7 +106,7 @@ effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ 
 - `/logged-out` — Màn sau khi đăng xuất; nút Đóng về `/`
 
 **Đã đăng nhập nhưng chưa có hồ sơ `users/{uid}`:**
-- `/onboarding` — Hoàn tất hồ sơ tài khoản (sau Google Sign-In hoặc tài khoản chưa có doc). Không chọn CLB.
+- `/onboarding` — Hoàn tất hồ sơ tài khoản (sau Google Sign-In hoặc tài khoản chưa có doc). Có thể chọn CLB không bắt buộc, giống `/signup`.
 - HLV lần đầu: email nằm trong `coachEmails` và `emailVerified == true` thì tự tạo hồ sơ tối thiểu (`fullName` từ tên trong CLB, email, role `member_user`, `createdAt`) và bỏ qua `/onboarding`.
 
 **Thành viên (`member_user`):**
@@ -156,6 +156,7 @@ Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút
 | Thời gian đã tập luyện | Không bắt buộc. `DropdownButtonFormField` có mục `Chưa chọn` (null). Để trống thì không ghi field |
 | Mật khẩu | Tối thiểu 6 ký tự |
 | Xác nhận mật khẩu | Phải khớp với mật khẩu |
+| Câu lạc bộ | Không bắt buộc. Switch `Đăng ký vào câu lạc bộ ngay`, mặc định bật, chọn sẵn Kanto + Akabane. Vẫn tắt được. Bật thì chọn khu vực + CLB (`ClubPickerFields`). Danh sách CLB chưa tải xong hoặc không có Akabane thì để trống CLB. Bật mà chưa chọn CLB thì không submit |
 
 **Tab navigation:** Tất cả `TextFormField` có `textInputAction: TextInputAction.next` + `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()`. Field cuối (`Xác nhận mật khẩu`) dùng `TextInputAction.done`.
 
@@ -167,20 +168,23 @@ Bật theo `ENABLE_GOOGLE_SIGN_IN` (`AppConfig.enableGoogleSignIn`). Dev và pro
 2. Web: `FirebaseAuth.signInWithPopup(GoogleAuthProvider())`. Android/iOS: `google_sign_in` lấy idToken → `GoogleAuthProvider.credential` → `signInWithCredential`. User huỷ thì không hiện lỗi.
 3. Đăng xuất gọi thêm `GoogleSignIn.instance.signOut()` trên mobile.
 4. Nếu `users/{uid}` chưa tồn tại → `/onboarding`, trừ HLV đã xác minh email nằm trong `coachEmails` (tự tạo hồ sơ tối thiểu).
-5. Onboarding dùng chung field/validation với `/signup` (tên điền sẵn từ Google, email chỉ đọc, không mật khẩu, không chọn CLB). Submit ghi `users/{uid}` role=`member_user`, không tạo `club-members`.
+5. Onboarding dùng chung field/validation với `/signup` (tên điền sẵn từ Google, email chỉ đọc, không mật khẩu). Có khối CLB không bắt buộc giống `/signup`. Submit ghi `users/{uid}` role=`member_user` (không clubId); nếu đã chọn CLB thì tạo `club-members` pending.
 6. Nếu email đã có trong `club-members` → thông báo "Email này đã có hồ sơ. Hãy đăng nhập bằng mật khẩu." rồi đăng xuất, không tạo trùng.
 
 ### Luồng tài khoản và vào CLB
 
-1. **Đăng ký tài khoản** tại `/signup` (link từ `/login`):
-   - Điền thông tin cá nhân, visa, mật khẩu. Không chọn CLB.
-   - Submit: tạo Firebase Auth user → ghi `users/{uid}` (role=`member_user`, không clubId). Không tạo `club-members`.
-   - Vào app ở trạng thái **Chưa vào CLB**.
+1. **Đăng ký tài khoản** tại `/signup` (link từ `/login`) và hoàn tất hồ sơ tại `/onboarding` (Google Sign-In):
+   - Điền thông tin cá nhân, visa, mật khẩu (`/signup`). Cuối form, trước nút submit: khối **Câu lạc bộ (không bắt buộc)** (`OptionalClubPicker`).
+   - Switch `Đăng ký vào câu lạc bộ ngay`, mặc định **bật**, chọn sẵn Kanto + Akabane giống `/club/join`. Vẫn tắt được. Danh sách CLB chưa tải xong hoặc không có Akabane thì để trống CLB. Bật mà chưa chọn CLB thì báo lỗi, không submit. Tắt thì không kiểm tra CLB.
+   - Submit: tạo Firebase Auth user (chỉ `/signup`) → ghi `users/{uid}` (role=`member_user`, **không** clubId — rules cấm). Nếu đã chọn CLB thì tạo `club-members` status=`pending` cho chính mình bằng `requestPendingClubJoin` / `ClubMemberRepository.requestPendingJoin` (cùng hàm với `/club/join`; tên/email lấy từ hồ sơ vừa tạo, `userId` = uid).
+   - Tắt switch: không tạo `club-members`. Vào app ở trạng thái **Chưa vào CLB**.
+   - Gửi CLB thành công: SnackBar `Đã tạo tài khoản và gửi đăng ký vào <tên CLB>. Chờ HLV duyệt.`
+   - Lỗi bước CLB: tài khoản vẫn giữ; SnackBar `Đã tạo tài khoản, nhưng chưa gửi được đăng ký CLB. Bạn có thể đăng ký lại ở mục Vào CLB.`; vẫn vào app.
    - **Lưu ý**: `createUserWithEmailAndPassword` tự đăng nhập user mới.
 
 2. **Đăng ký vào CLB** tại `/club/join`:
    - Chọn khu vực + CLB (auto-select Kanto + Akabane)
-   - Tạo `club-members` status=`pending` (tên/email lấy từ hồ sơ)
+   - Tạo `club-members` status=`pending` bằng `requestPendingJoin` (tên/email lấy từ hồ sơ)
    - Không gửi lại nếu đã có bản ghi pending/active
 
 3. **Admin/HLV duyệt** tại `/admin/registrations` hoặc `/coach/registrations`:
