@@ -2,6 +2,67 @@
 
 A new Flutter project.
 
+## Cấu hình môi trường
+
+Giá trị cấu hình đọc lúc biên dịch qua `--dart-define-from-file`. Chúng nằm trong bản build và đọc ngược được, nên các file này chỉ chứa dữ liệu không bí mật. Mật khẩu không đặt ở đây.
+
+| Biến | Mặc định trong code | Ý nghĩa |
+|---|---|---|
+| `APP_ENV` | `dev` | Tên môi trường (`dev` hoặc `prod`) |
+| `LIBRARY_URL` | `https://thuviennhovietnhat.jp/` | URL thư viện mở từ app |
+
+| File | Dùng khi |
+|---|---|
+| `config/dev.json` | Chạy máy local |
+| `config/prod.json` | Build web, iOS, Android phát hành |
+| `lib/core/config/app_config.dart` | Đọc biến trên, có giá trị mặc định nếu không truyền file |
+| `android/key.properties.example` | Mẫu khóa ký Android. Copy thành `android/key.properties` (không commit) |
+
+Flavor Android/iOS: `dev` dùng Firebase `kafinit-dev` và application id có hậu tố `.dev`; `prod` giữ id hiện tại và Firebase `clb-app-334c2`. Web không có flavor.
+
+Chạy local:
+
+```bash
+flutter run --flavor dev --dart-define-from-file=config/dev.json
+flutter run --flavor prod --release --dart-define-from-file=config/prod.json
+```
+
+Build phát hành:
+
+```bash
+flutter build appbundle --flavor prod --dart-define-from-file=config/prod.json
+flutter build ipa --flavor prod --dart-define-from-file=config/prod.json
+flutter build web --release --dart-define-from-file=config/prod.json
+```
+
+### Build/deploy web
+
+Web host trên Cloudflare Pages (`clb-app-334c2`, https://akabane.finit.com.vn). Deploy từ gốc repo:
+
+```bash
+./scripts/deploy_web.sh
+```
+
+`clb-app-334c2.web.app` chỉ chuyển hướng 301 sang tên miền trên. Chỉ chạy `firebase deploy --only hosting --project prod` khi đổi redirect. Khi đổi `firestore.rules`, deploy rules cùng lúc với web mới.
+
+### Khóa ký Android (Play Store)
+
+Release dùng `android/key.properties` khi file đó tồn tại. Chưa có file thì bản release vẫn ký bằng khóa debug, để `flutter run --release` chạy được.
+
+Tạo keystore trên máy (không commit file `.jks`):
+
+```bash
+keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+Copy mẫu và điền mật khẩu thật, đường dẫn tuyệt đối tới file `.jks`:
+
+```bash
+cp android/key.properties.example android/key.properties
+```
+
+`android/key.properties`, `*.jks` và `*.keystore` đã nằm trong `.gitignore`.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

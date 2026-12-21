@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_provider.dart';
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import 'fund_model.dart';
 import 'fund_provider.dart';
 
@@ -82,10 +83,10 @@ class _FundScreenState extends ConsumerState<FundScreen> {
       drawer: const AppDrawer(),
       body: membersAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Lỗi: $e')),
+        error: (e, _) => StreamErrorView(error: e),
         data: (members) => expensesAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('Lỗi: $e')),
+          error: (e, _) => StreamErrorView(error: e),
           data: (expenses) => _buildTable(
               context, year, members, expenses, isAdmin),
         ),

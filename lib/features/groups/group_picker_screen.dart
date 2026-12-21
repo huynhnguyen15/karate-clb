@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/notifications/notification_service.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import 'group_provider.dart';
 
 class GroupPickerScreen extends ConsumerWidget {
@@ -16,7 +17,7 @@ class GroupPickerScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Nhóm của tôi')),
       body: groupsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Lỗi: $e')),
+        error: (e, _) => StreamErrorView(error: e),
         data: (groups) {
           if (groups.isEmpty) {
             return const Center(

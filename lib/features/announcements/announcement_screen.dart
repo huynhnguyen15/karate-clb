@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/coach_access.dart';
 import 'announcement_model.dart';
 import 'announcement_provider.dart';
 
@@ -17,15 +19,15 @@ class AnnouncementScreen extends ConsumerWidget {
     final isCoach = ref.watch(isCoachProvider);
     final canManage = isAdmin || isCoach;
     final announcements = ref.watch(filteredAnnouncementsProvider);
-    final isLoading =
-        ref.watch(announcementsStreamProvider).isLoading;
+    final announcementsAsync = ref.watch(announcementsStreamProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Thông báo')),
       drawer: const AppDrawer(),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : announcements.isEmpty
+      body: announcementsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => StreamErrorView(error: e),
+        data: (_) => announcements.isEmpty
               ? const Center(child: Text('Không có thông báo nào'))
               : ListView.builder(
                   padding: const EdgeInsets.all(12),
@@ -33,6 +35,7 @@ class AnnouncementScreen extends ConsumerWidget {
                   itemBuilder: (context, i) =>
                       _AnnouncementCard(announcement: announcements[i]),
                 ),
+      ),
       floatingActionButton: canManage
           ? FloatingActionButton(
               onPressed: () => context.push('/announcements/new'),
@@ -51,7 +54,14 @@ class _AnnouncementCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
-    final canManage = isAdmin || isCoach;
+    final selectedClubId = ref.watch(currentUserClubIdProvider);
+    final canManage = coachCanManageClubId(
+          isAdmin: isAdmin,
+          isCoach: isCoach,
+          selectedClubId: selectedClubId,
+          resourceClubId: announcement.clubId,
+        ) ||
+        (isCoach && announcement.clubId == null);
     final dateStr =
         DateFormat('dd/MM/yyyy HH:mm').format(announcement.createdAt);
 
@@ -124,6 +134,22 @@ class _AnnouncementCard extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
+      final allowed = coachCanManageClubId(
+            isAdmin: ref.read(isAdminProvider),
+            isCoach: ref.read(isCoachProvider),
+            selectedClubId: ref.read(currentUserClubIdProvider),
+            resourceClubId: announcement.clubId,
+          ) ||
+          (ref.read(isCoachProvider) && announcement.clubId == null);
+      if (!allowed) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Không có quyền xoá thông báo của CLB khác')),
+          );
+        }
+        return;
+      }
       await ref
           .read(announcementRepositoryProvider)
           .deleteAnnouncement(announcement.id);

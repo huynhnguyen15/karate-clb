@@ -1,7 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_config.dart';
+import '../../shared/widgets/dojo_mark.dart';
 import 'auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -37,7 +40,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await repo.signIn(_emailCtrl.text.trim(), _passwordCtrl.text);
       if (mounted) context.go('/');
     } catch (e) {
-      setState(() => _error = 'Email hoặc mật khẩu không đúng');
+      setState(() => _error = 'Tài khoản hoặc mật khẩu không đúng');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _loginWithGoogle() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final signedIn =
+          await ref.read(authRepositoryProvider).signInWithGoogle();
+      if (!signedIn) return;
+      if (mounted) context.go('/');
+    } on FirebaseAuthException catch (e) {
+      setState(() => _error = e.message ?? 'Không đăng nhập được bằng Google');
+    } catch (e) {
+      setState(() => _error = 'Không đăng nhập được bằng Google');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -107,10 +129,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.sports_martial_arts,
-                      size: 64,
-                      color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(height: 8),
+                  const DojoMark(),
+                  const SizedBox(height: 12),
                   Text(
                     'CLB Karate',
                     textAlign: TextAlign.center,
@@ -122,15 +142,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 32),
                   TextFormField(
                     controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
+                    keyboardType: TextInputType.text,
                     decoration: const InputDecoration(
-                      labelText: 'Email',
+                      labelText: 'Email hoặc tài khoản',
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
-                    validator: (v) => (v == null || !v.contains('@'))
-                        ? 'Email không hợp lệ'
-                        : null,
+                    validator: (v) {
+                      final value = v?.trim() ?? '';
+                      if (value.isEmpty) return 'Bắt buộc';
+                      if (!value.contains('@') &&
+                          value.toLowerCase() != 'akabane') {
+                        return 'Email không hợp lệ';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -148,9 +174,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             setState(() => _obscure = !_obscure),
                       ),
                     ),
-                    validator: (v) => (v == null || v.length < 6)
-                        ? 'Mật khẩu tối thiểu 6 ký tự'
-                        : null,
+                    validator: (v) {
+                      final usernameLogin =
+                          !_emailCtrl.text.trim().contains('@');
+                      if (usernameLogin) {
+                        return (v == null || v.isEmpty) ? 'Bắt buộc' : null;
+                      }
+                      return (v == null || v.length < 6)
+                          ? 'Mật khẩu tối thiểu 6 ký tự'
+                          : null;
+                    },
                   ),
 
                   // Quên mật khẩu
@@ -180,9 +213,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           )
                         : const Text('Đăng nhập'),
                   ),
+                  if (AppConfig.enableGoogleSignIn) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _isLoading ? null : _loginWithGoogle,
+                      icon: const _GoogleGIcon(),
+                      label: const Text('Đăng nhập bằng Google'),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Chưa có tài khoản? '),
+                      TextButton(
+                        onPressed:
+                            _isLoading ? null : () => context.push('/signup'),
+                        child: const Text('Đăng ký',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleGIcon extends StatelessWidget {
+  const _GoogleGIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      width: 20,
+      height: 20,
+      child: Center(
+        child: Text(
+          'G',
+          style: TextStyle(
+            color: Color(0xFF4285F4),
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            height: 1,
           ),
         ),
       ),

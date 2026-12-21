@@ -2,9 +2,34 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "hosting": {
+    "site": "clb-app-334c2",
+    "public": "build/web",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "redirects": [
+      {
+        "source": "/",
+        "destination": "https://akabane.finit.com.vn/",
+        "type": 301
+      },
+      {
+        "source": "/:path*",
+        "destination": "https://akabane.finit.com.vn/:path",
+        "type": 301
+      }
+    ]
+  },
   "functions": {
     "source": "functions",
     "runtime": "nodejs20"
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    }
   },
   "flutter": {
     "platforms": {

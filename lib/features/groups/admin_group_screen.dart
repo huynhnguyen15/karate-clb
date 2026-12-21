@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../clubs/club_provider.dart';
 import 'group_model.dart';
 import 'group_provider.dart';
@@ -22,7 +23,7 @@ class AdminGroupScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Quản lý nhóm')),
       body: groupsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Lỗi: $e')),
+        error: (e, _) => StreamErrorView(error: e),
         data: (groups) => groups.isEmpty
             ? const Center(child: Text('Chưa có nhóm nào'))
             : ListView.builder(
@@ -329,7 +330,7 @@ class _GroupMembersSheet extends ConsumerWidget {
           Expanded(
             child: allMembersAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Lỗi: $e')),
+              error: (e, _) => StreamErrorView(error: e),
               data: (members) => members.isEmpty
                   ? Center(
                       child: Text('Chưa có thành viên nào trong hệ thống',

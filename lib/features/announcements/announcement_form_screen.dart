@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/coach_access.dart';
 import '../groups/group_provider.dart';
 import 'announcement_model.dart';
 import 'announcement_provider.dart';
@@ -55,6 +57,23 @@ class _AnnouncementFormScreenState
 
     final coachClubId = ref.read(currentUserClubIdProvider);
     final repo = ref.read(announcementRepositoryProvider);
+    if (ref.read(isCoachProvider) &&
+        _isEditing &&
+        widget.announcement!.clubId != null &&
+        !coachCanManageClubId(
+          isAdmin: ref.read(isAdminProvider),
+          isCoach: true,
+          selectedClubId: coachClubId,
+          resourceClubId: widget.announcement!.clubId,
+        )) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không có quyền sửa thông báo của CLB khác')),
+        );
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
     try {
       if (_isEditing) {
         await repo.updateAnnouncement(AnnouncementModel(
@@ -138,7 +157,7 @@ class _AnnouncementFormScreenState
               const SizedBox(height: 12),
               groupsAsync.when(
                 loading: () => const CircularProgressIndicator(),
-                error: (e, _) => Text('Lỗi: $e'),
+                error: (e, _) => StreamErrorView(error: e),
                 data: (groups) {
                   final visibleGroups = isCoach
                       ? groups.where((g) => g.clubId == coachClubId).toList()

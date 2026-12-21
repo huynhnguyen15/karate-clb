@@ -5,14 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../auth/account_profile_validators.dart';
 import '../clubs/club_member_model.dart';
 import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
+import '../../shared/widgets/dojo_mark.dart';
 import 'guest_user_model.dart';
 import 'guest_user_repository.dart';
 
 final _emailRegex = RegExp(r'^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$');
-final _jpPhoneRegex = RegExp(r'^\d{11}$');
 
 class GuestRegisterScreen extends ConsumerStatefulWidget {
   const GuestRegisterScreen({super.key});
@@ -186,9 +187,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 children: [
-                  Icon(Icons.sports_martial_arts,
-                      size: 52, color: theme.colorScheme.primary),
-                  const SizedBox(height: 8),
+                  const DojoMark(patchSize: 56, beltWidth: 96),
+                  const SizedBox(height: 12),
                   Text('Tạo tài khoản',
                       style: theme.textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold)),
@@ -252,22 +252,14 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
               textInputAction: TextInputAction.next,
               onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               decoration: const InputDecoration(
-                labelText: 'Số điện thoại *',
+                labelText: 'Số điện thoại',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.phone_outlined),
                 hintText: '09012345678',
                 helperText: 'Số điện thoại Nhật 11 chữ số',
                 counterText: '',
               ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'Vui lòng nhập số điện thoại';
-                }
-                if (!_jpPhoneRegex.hasMatch(v.trim())) {
-                  return 'SĐT không hợp lệ — cần đúng 11 chữ số (VD: 09012345678)';
-                }
-                return null;
-              },
+              validator: validateAccountPhone,
             ),
             const SizedBox(height: 16),
 
@@ -281,6 +273,8 @@ class _GuestRegisterScreenState extends ConsumerState<GuestRegisterScreen> {
                 labelText: 'Địa chỉ *',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.home_outlined),
+                helperText: kAccountAddressPrivacyHelper,
+                helperMaxLines: 2,
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
                   ? 'Vui lòng nhập địa chỉ'

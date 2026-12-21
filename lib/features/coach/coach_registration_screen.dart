@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
 import '../clubs/club_member_model.dart';
+import '../clubs/club_member_repository.dart';
 import '../clubs/club_provider.dart';
 
 class CoachRegistrationScreen extends ConsumerWidget {
@@ -11,27 +13,31 @@ class CoachRegistrationScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final clubId = ref.watch(currentUserClubIdProvider);
-    final allMembersAsync = ref.watch(allClubMembersStreamProvider);
+    final clubId = ref.watch(currentUserClubIdProvider) ?? '';
+    final membersAsync = clubId.isEmpty
+        ? const AsyncValue<List<ClubMemberModel>>.data([])
+        : ref.watch(clubMembersStreamProvider(clubId));
 
-    final pending = allMembersAsync.valueOrNull
-            ?.where((m) => m.clubId == clubId && m.status == 'pending')
+    final pending = membersAsync.valueOrNull
+            ?.where((m) => m.status == 'pending')
             .toList() ??
         [];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Danh sách đăng ký')),
-      body: allMembersAsync.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : pending.isEmpty
-              ? const Center(
-                  child: Text('Không có đăng ký nào đang chờ duyệt'))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: pending.length,
-                  itemBuilder: (context, i) =>
-                      _PendingMemberCard(member: pending[i]),
-                ),
+      body: membersAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => StreamErrorView(error: e),
+        data: (_) => pending.isEmpty
+            ? const Center(
+                child: Text('Không có đăng ký nào đang chờ duyệt'))
+            : ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: pending.length,
+                itemBuilder: (context, i) =>
+                    _PendingMemberCard(member: pending[i]),
+              ),
+      ),
     );
   }
 }
@@ -123,9 +129,21 @@ class _PendingMemberCard extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref
-          .read(clubMemberRepositoryProvider)
-          .updateMemberStatus(member.id, 'active');
+      try {
+        await ref.read(clubMemberRepositoryProvider).approveMember(member);
+      } on ApproveMemberException catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      } catch (_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không duyệt được đăng ký. Vui lòng thử lại.'),
+          ),
+        );
+      }
     }
   }
 

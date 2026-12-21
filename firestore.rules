@@ -1,36 +1,256 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /sessions/{sessionId} {
-      allow read: if true;
-      allow write: if request.auth != null;
+    function signedIn() {
+      return request.auth != null;
     }
-    match /groups/{groupId} {
-      allow read: if true;
-      allow write: if request.auth != null;
+
+    // Email đã xác minh, chữ thường. Rỗng nếu chưa đăng nhập hoặc chưa verify.
+    function myEmail() {
+      return signedIn()
+          && request.auth.token.get('email_verified', false) == true
+          && request.auth.token.get('email', '') is string
+        ? request.auth.token.get('email', '').lower()
+        : '';
     }
-    match /announcements/{id} {
-      allow read: if true;
-      allow write: if request.auth != null;
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
     }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(userPath())
+        && get(userPath()).data.get('role', '') == 'admin';
+    }
+
+    function clubPath(clubId) {
+      return /databases/$(database)/documents/clubs/$(clubId);
+    }
+
+    // HLV: coachEmails chứa email đã xác minh, hoặc CLB cũ coachUid == uid.
+    function isCoachOf(clubId) {
+      return signedIn()
+        && clubId is string
+        && clubId.size() > 0
+        && exists(clubPath(clubId))
+        && (
+          (
+            myEmail() != ''
+            && myEmail() in get(clubPath(clubId)).data.get('coachEmails', [])
+          )
+          || get(clubPath(clubId)).data.get('coachUid', '') == request.auth.uid
+        );
+    }
+
+    function docClubId(data) {
+      return data.get('clubId', '');
+    }
+
+    function coachCanCreateClubDoc() {
+      let clubId = docClubId(request.resource.data);
+      return clubId is string && clubId.size() > 0 && isCoachOf(clubId);
+    }
+
+    function coachCanUpdateClubDoc() {
+      let oldId = resource != null ? docClubId(resource.data) : '';
+      let newId = docClubId(request.resource.data);
+      return oldId is string && oldId.size() > 0
+        && newId is string && newId.size() > 0
+        && isCoachOf(oldId)
+        && isCoachOf(newId);
+    }
+
+    function coachCanDeleteClubDoc() {
+      let clubId = resource != null ? docClubId(resource.data) : '';
+      return clubId is string && clubId.size() > 0 && isCoachOf(clubId);
+    }
+
+    function clubMemberDocPath(memberId) {
+      return /databases/$(database)/documents/club-members/$(memberId);
+    }
+
+    // Phần tử memberIds là uid, hoặc document club-members của chính user.
+    function isOwnGroupMemberId(memberId) {
+      return memberId is string
+        && memberId.size() > 0
+        && (
+          memberId == request.auth.uid
+          || (
+            exists(clubMemberDocPath(memberId))
+            && get(clubMemberDocPath(memberId)).data.get('userId', '') == request.auth.uid
+          )
+        );
+    }
+
+    // Tự rời nhóm: chỉ đổi memberIds, gỡ đúng 1 ID của mình, không thêm ai.
+    function isSelfLeaveGroup() {
+      let oldIds = resource != null ? resource.data.get('memberIds', []) : [];
+      let newIds = request.resource.data.get('memberIds', []);
+      let removed = oldIds is list && newIds is list
+        ? oldIds.removeAll(newIds)
+        : [];
+      return signedIn()
+        && oldIds is list
+        && newIds is list
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+        && removed.size() == 1
+        && newIds.size() == oldIds.size() - 1
+        && newIds == oldIds.removeAll([removed[0]])
+        && isOwnGroupMemberId(removed[0]);
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function userCreateOk(uid) {
+      return isSelf(uid)
+        && request.resource.data.get('role', '') == 'member_user'
+        && !('clubId' in request.resource.data)
+        && !('clubName' in request.resource.data)
+        && !('regionId' in request.resource.data)
+        && !('regionName' in request.resource.data);
+    }
+
+    function selfUserUpdate(uid) {
+      return isSelf(uid)
+        && resource != null
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['role', 'email', 'clubId', 'clubName', 'regionId', 'regionName', 'createdAt']);
+    }
+
+    function coachApprovesClubFields() {
+      let changed = resource != null
+        ? request.resource.data.diff(resource.data).affectedKeys()
+        : [].toSet();
+      let newClubId = request.resource.data.get('clubId', '');
+      let oldClubId = resource != null ? resource.data.get('clubId', '') : '';
+      let oldClubEmpty = !(oldClubId is string) || oldClubId.size() == 0;
+      let targetRole = resource != null ? resource.data.get('role', '') : '';
+      return resource != null
+        && changed.hasOnly(['clubId', 'clubName', 'regionId', 'regionName'])
+        && newClubId is string
+        && newClubId.size() > 0
+        && isCoachOf(newClubId)
+        && targetRole != 'admin'
+        && (oldClubEmpty || isCoachOf(oldClubId));
+    }
+
+    function isOwnMemberDoc() {
+      return signedIn() && resource != null && (
+        resource.data.get('userId', '') == request.auth.uid
+        || (
+          myEmail() != ''
+          && (
+            resource.data.get('memberEmail', '') == myEmail()
+            || resource.data.get('memberEmail', '') == request.auth.token.get('email', '')
+          )
+        )
+      );
+    }
+
+    function memberCreateOk() {
+      return signedIn()
+        && request.resource.data.get('userId', '') == request.auth.uid
+        && request.resource.data.get('status', '') == 'pending';
+    }
+
+    function coachUpdatesMember() {
+      return resource != null
+        && isCoachOf(resource.data.get('clubId', ''))
+        && request.resource.data.get('clubId', '') == resource.data.get('clubId', '')
+        && request.resource.data.get('userId', '') == resource.data.get('userId', '');
+    }
+
+    function selfUpdatesMemberName() {
+      return signedIn()
+        && resource != null
+        && (
+          resource.data.get('userId', '') == request.auth.uid
+          || (
+            myEmail() != ''
+            && (
+              resource.data.get('memberEmail', '') == myEmail()
+              || resource.data.get('memberEmail', '') == request.auth.token.get('email', '')
+            )
+          )
+        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberName']);
+    }
+
+    function canDeleteOwnMember() {
+      return signedIn() && resource != null && (
+        resource.data.get('userId', '') == request.auth.uid
+        || (
+          myEmail() != ''
+          && (
+            resource.data.get('memberEmail', '') == myEmail()
+            || resource.data.get('memberEmail', '') == request.auth.token.get('email', '')
+          )
+        )
+      );
+    }
+
     match /clubs/{clubId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
+
+    match /sessions/{sessionId} {
+      allow read: if true;
+      allow create: if isAdmin() || coachCanCreateClubDoc();
+      allow update: if isAdmin() || coachCanUpdateClubDoc();
+      allow delete: if isAdmin() || coachCanDeleteClubDoc();
+    }
+
+    match /announcements/{id} {
+      allow read: if true;
+      allow create: if isAdmin() || coachCanCreateClubDoc();
+      allow update: if isAdmin() || coachCanUpdateClubDoc();
+      allow delete: if isAdmin() || coachCanDeleteClubDoc();
+    }
+
+    match /groups/{groupId} {
+      allow read: if true;
+      allow create: if isAdmin() || coachCanCreateClubDoc();
+      allow update: if isAdmin() || coachCanUpdateClubDoc() || isSelfLeaveGroup();
+      allow delete: if isAdmin() || coachCanDeleteClubDoc();
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create: if userCreateOk(uid);
+      allow update: if isAdmin() || selfUserUpdate(uid) || coachApprovesClubFields();
+      allow delete: if isSelf(uid) || isAdmin();
+    }
+
     match /club-members/{docId} {
-      allow read: if request.auth != null;
-      allow create: if true;
-      allow update, delete: if request.auth != null;
+      allow read: if isAdmin()
+        || isOwnMemberDoc()
+        || (resource != null && isCoachOf(resource.data.get('clubId', '')));
+      allow create: if memberCreateOk();
+      allow update: if isAdmin() || coachUpdatesMember() || selfUpdatesMemberName();
+      allow delete: if isAdmin()
+        || (resource != null && isCoachOf(resource.data.get('clubId', '')))
+        || canDeleteOwnMember();
     }
+
     match /registrations/{id} {
-      allow read: if request.auth != null;  // chỉ admin đọc
-      allow create: if true;                // ai cũng có thể đăng ký
-      allow update, delete: if request.auth != null;
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
     }
-    match /users/{userId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null;
+
+    match /fund_members/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /fund_expenses/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

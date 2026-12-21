@@ -1,13 +1,16 @@
 # Uncomment this line to define a global platform for your project
-# platform :ios, '13.0'
+platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
 project 'Runner', {
-  'Debug' => :debug,
-  'Profile' => :release,
-  'Release' => :release,
+  'Debug-dev' => :debug,
+  'Profile-dev' => :release,
+  'Release-dev' => :release,
+  'Debug-prod' => :debug,
+  'Profile-prod' => :release,
+  'Release-prod' => :release,
 }
 
 def flutter_root
@@ -39,5 +42,33 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+    end
   end
+
+  # CocoaPods may point Runner at Pods xcconfigs. Keep Flutter flavor
+  # xcconfigs so Generated.xcconfig and the matching Pods include stay in use.
+  runner_project = Xcodeproj::Project.open(File.join(__dir__, 'Runner.xcodeproj'))
+  flutter_group = runner_project.files.find { |f| f.path == 'Flutter/Debug.xcconfig' }&.parent
+  {
+    'Debug-dev' => 'Flutter/Debug-dev.xcconfig',
+    'Debug-prod' => 'Flutter/Debug-prod.xcconfig',
+    'Release-dev' => 'Flutter/Release-dev.xcconfig',
+    'Release-prod' => 'Flutter/Release-prod.xcconfig',
+    'Profile-dev' => 'Flutter/Profile-dev.xcconfig',
+    'Profile-prod' => 'Flutter/Profile-prod.xcconfig',
+  }.each do |config_name, xcconfig_path|
+    file_ref = runner_project.files.find { |f| f.path == xcconfig_path }
+    unless file_ref
+      file_ref = runner_project.new_file(xcconfig_path)
+      flutter_group << file_ref if flutter_group
+    end
+    runner_project.targets.each do |target|
+      next unless target.name == 'Runner'
+      config = target.build_configurations.find { |c| c.name == config_name }
+      config.base_configuration_reference = file_ref if config
+    end
+  end
+  runner_project.save
 end

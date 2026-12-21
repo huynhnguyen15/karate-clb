@@ -37,7 +37,7 @@ lib/
 │   ├── router/app_router.dart       # GoRouter — toàn bộ routing tập trung đây
 │   └── theme/app_theme.dart         # Material 3 theme
 ├── features/
-│   ├── auth/                        # Login, auth state, RBAC providers
+│   ├── auth/                        # Login, Google Sign-In, onboarding, profile, RBAC providers
 │   ├── schedule/                    # Lịch tập (calendar, session CRUD)
 │   ├── registration/                # Đăng ký thành viên (admin)
 │   ├── groups/                      # Quản lý nhóm
@@ -69,56 +69,78 @@ lib/
 |---|---|---|
 | Guest | `null` (chưa đăng nhập) | Xem công khai |
 | Thành viên | `'member_user'` | Xem lịch/thông báo của CLB và nhóm mình |
-| Huấn luyện viên | `'coach'` | Quản lý CLB được giao |
-| Quản trị viên | `'admin'` | Toàn quyền |
+| Huấn luyện viên | suy ra từ CLB | `'coach'` khi `coachClubsProvider` không rỗng. Hồ sơ `users.role` có thể vẫn là `'member_user'` hoặc `'coach'` cũ |
+| Quản trị viên | `'admin'` | Toàn quyền. Luôn là admin, không phụ thuộc danh sách CLB |
 
-Mặc định: nếu user đã đăng nhập nhưng chưa có doc trong `users`, role = `'admin'`.
+Không còn mặc định admin: nếu user đã đăng nhập nhưng chưa có doc trong `users`, `userRoleProvider` trả `null` và router chuyển tới `/onboarding`, trừ HLV đã xác minh email (tự tạo hồ sơ tối thiểu).
+
+Role `'coach'` cũ mà không còn CLB nào thì `userRoleProvider` trả `'member_user'`. Đang tải profile hoặc danh sách CLB thì role chưa sẵn sàng (`roleReadyProvider` = false) để menu/router không nháy.
 
 ### RBAC Providers (`lib/features/auth/auth_provider.dart`)
 
 ```dart
-userProfileProvider       // StreamProvider<Map<String,dynamic>?> — Firestore users/{uid}
+userProfileProvider       // StreamProvider<Map<String,dynamic>?> — Firestore users/{uid}; null nếu chưa có hồ sơ
+hasProfileProvider        // Provider<bool> — true khi profile đã load và doc users/{uid} tồn tại
+roleReadyProvider         // Provider<bool> — false khi đang tải profile hoặc CLB (trừ admin)
 userRoleProvider          // Provider<String?> — 'admin' | 'coach' | 'member_user' | null
 isAdminProvider           // Provider<bool>
 isCoachProvider           // Provider<bool>
 isMemberProvider          // Provider<bool>
 isGuestProvider           // Provider<bool> — true khi chưa đăng nhập
 isAuthenticatedProvider   // Provider<bool>
-currentUserClubIdProvider // Provider<String?> — clubId từ profile HLV/thành viên
-currentUserRegionIdProvider // Provider<String?> — regionId từ profile
+coachClubsProvider        // CLB có coachEmails chứa email đã xác minh, cộng CLB cũ coachUid == uid
+selectedClubIdProvider    // CLB HLV đang chọn, nhớ shared_preferences theo uid
+currentUserClubIdProvider // HLV: CLB đang chọn; thành viên: clubId trên hồ sơ
+currentUserRegionIdProvider // HLV: region của CLB đang chọn; thành viên: regionId trên hồ sơ
+currentUserClubNameProvider // tên CLB tương ứng currentUserClubIdProvider
+myClubMembershipProvider  // StreamProvider — club-members theo userId: none | pending | active
+effectiveClubMembershipProvider // membership hiệu lực; fallback clubId cũ trên users/{uid}
 ```
 
 ### Màn hình theo vai trò
 
 **Guest:**
-- `/guest/schedules` — Xem lịch tập công khai (lọc theo vùng/CLB, tìm kiếm)
-- `/guest/register` — Đăng ký thành viên mới
-- `/login` — Đăng nhập
+- `/` — Lịch tập công khai (`/guest/schedules` redirect về `/`)
+- `/login` — Đăng nhập (email/mật khẩu; Google Sign-In chỉ trên dev)
+- `/signup` — Đăng ký tài khoản (`/guest/register` redirect về `/signup`)
+- `/logged-out` — Màn sau khi đăng xuất; nút Đóng về `/`
+
+**Đã đăng nhập nhưng chưa có hồ sơ `users/{uid}`:**
+- `/onboarding` — Hoàn tất hồ sơ tài khoản (sau Google Sign-In hoặc tài khoản chưa có doc). Không chọn CLB.
+- HLV lần đầu: email nằm trong `coachEmails` và `emailVerified == true` thì tự tạo hồ sơ tối thiểu (`fullName` từ tên trong CLB, email, role `member_user`, `createdAt`) và bỏ qua `/onboarding`.
 
 **Thành viên (`member_user`):**
-- `/` — Lịch tập (lịch công khai vùng + lịch nhóm của mình, không tạo/sửa)
-- `/announcements` — Thông báo (CLB của mình + nhóm của mình, chỉ đọc)
-- `/groups/pick` — Nhóm của tôi
+- `/` — Lịch tập. Đã vào CLB: lịch công khai vùng + lịch nhóm. Chưa vào CLB / chờ duyệt: lịch công khai như khách + banner
+- `/announcements` — Thông báo (CLB của mình + nhóm của mình, chỉ đọc). Chưa vào CLB: thông báo công khai
+- `/club/join` — Đăng ký vào CLB (tạo `club-members` status=`pending`)
+- `/groups/pick` — Nhóm của tôi (khi đã vào CLB)
+- `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
 **Huấn luyện viên (`coach`):**
-- `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa)
-- `/announcements` — Thông báo CLB (tạo/sửa/xóa)
-- `/coach/groups` — Quản lý nhóm CLB
-- `/coach/members` — Thành viên CLB
+- `/` — Lịch tập (lịch công khai + lịch toàn CLB, có thể tạo/sửa/xóa trong CLB đang chọn)
+- `/announcements` — Thông báo CLB đang chọn (tạo/sửa/xóa)
+- `/coach/groups` — Quản lý nhóm CLB đang chọn
+- `/coach/members` — Thành viên CLB đang chọn
 - `/coach/registrations` — Duyệt đăng ký thành viên (pending `club-members`)
 - `/groups/pick` — Nhóm của tôi
+- `/profile` — Thông tin cá nhân; mục Câu lạc bộ liệt kê mọi CLB đang đứng
+- Menu nhóm Câu lạc bộ: dòng `CLB đang chọn: <tên>` chỉ khi đứng từ 2 CLB
 
 **Quản trị viên (`admin`):**
 - `/` — Calendar view lịch tập (tạo/sửa/xóa session)
 - `/announcements` — Thông báo (tạo/sửa, target theo nhóm)
 - `/register` — Danh sách đăng ký thành viên
-- `/admin/clubs` — Tạo CLB và tài khoản HLV (password mặc định: `karate123`)
+- `/admin/clubs` — Danh sách CLB (tên, khu vực, số HLV). Tạo CLB bằng sheet Tên + Khu vực, không tạo tài khoản Auth cho HLV
+- `/admin/clubs/:id` — Đổi tên/khu vực, thêm/sửa/gỡ HLV (kể cả đổi email), xoá CLB
 - `/admin/groups` — Quản lý nhóm
 - `/admin/club-members` — Thành viên CLB (toàn hệ thống)
 - `/admin/registrations` — Duyệt đăng ký (filter theo khu vực + CLB; data source: `club-members` status=`pending`; client-side filtering)
 - `/fund` — Quản lý quỹ và học phí
+- `/profile` — Thông tin cá nhân (xem/sửa từng mục)
 
-### Form đăng ký thành viên (`/guest/register`)
+Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút đóng, ô **Thư Viện Nhỏ Việt Nhật**, nhóm Chung / Câu lạc bộ / Quản lý hoặc Quản trị / Tài khoản (Thông tin cá nhân, Đăng xuất). Đã đăng nhập mà hồ sơ hoặc role chưa tải xong vẫn hiện Tài khoản với Đăng xuất.
+
+### Form đăng ký tài khoản (`/signup`)
 
 **Validation rules:**
 
@@ -126,10 +148,8 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 |---|---|
 | Họ và tên | Bắt buộc, không được trống |
 | Email | Regex `^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$` — hỗ trợ multi-level domain (`vti.com.vn`, `co.jp`) |
-| Số điện thoại | Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
+| Số điện thoại | Không bắt buộc. Để trống thì hợp lệ. Nếu nhập: Regex `^\d{11}$` — 11 chữ số Nhật. Dùng `FilteringTextInputFormatter.digitsOnly`, `maxLength: 11`, `counterText: ''` |
 | Địa chỉ | Bắt buộc, không được trống |
-| Khu vực | Bắt buộc, chọn từ `clubsStreamProvider` (unique regionId) — auto-select Kanto |
-| Câu lạc bộ | Bắt buộc, lọc theo khu vực đã chọn — auto-select Akabane |
 | Loại visa | `DropdownButtonFormField<String>` — 5 lựa chọn cố định: Du học sinh, Kĩ sư, Thực tập sinh, Gino, Vĩnh trú |
 | Thời hạn visa | Date picker, bắt buộc, validate riêng ngoài `Form.validate()` |
 | Mục đích tập luyện | `DropdownButtonFormField<GuestTrainingPurpose>` |
@@ -139,19 +159,45 @@ currentUserRegionIdProvider // Provider<String?> — regionId từ profile
 
 **Tab navigation:** Tất cả `TextFormField` có `textInputAction: TextInputAction.next` + `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()`. Field cuối (`Xác nhận mật khẩu`) dùng `TextInputAction.done`.
 
-### Luồng đăng ký thành viên mới (Guest → Admin)
+### Google Sign-In (chỉ môi trường dev)
 
-1. **Guest đăng ký** tại `/guest/register`:
-   - Chọn khu vực → chọn CLB (auto-select Kanto + Akabane mặc định)
-   - Điền thông tin cá nhân, visa, mật khẩu
-   - Submit: tạo Firebase Auth user → ghi `users/{uid}` (role=`member_user`) → ghi `club-members` (status=`pending`)
-   - **Lưu ý**: `createUserWithEmailAndPassword` tự đăng nhập user mới, thay thế session hiện tại
+Bật khi `AppConfig.enableGoogleSignIn` (`ENABLE_GOOGLE_SIGN_IN=true` và `APP_ENV=dev` trong `config/dev.json`). Bản prod ẩn nút Google.
 
-2. **Admin duyệt** tại `/admin/registrations`:
+1. Màn `/login`: nút **Đăng nhập bằng Google** (OutlinedButton) dưới form email/mật khẩu.
+2. Web: `FirebaseAuth.signInWithPopup(GoogleAuthProvider())`. Android/iOS: `google_sign_in` lấy idToken → `GoogleAuthProvider.credential` → `signInWithCredential`. User huỷ thì không hiện lỗi.
+3. Đăng xuất gọi thêm `GoogleSignIn.instance.signOut()` trên mobile.
+4. Nếu `users/{uid}` chưa tồn tại → `/onboarding`, trừ HLV đã xác minh email nằm trong `coachEmails` (tự tạo hồ sơ tối thiểu).
+5. Onboarding dùng chung field/validation với `/signup` (tên điền sẵn từ Google, email chỉ đọc, không mật khẩu, không chọn CLB). Submit ghi `users/{uid}` role=`member_user`, không tạo `club-members`.
+6. Nếu email đã có trong `club-members` → thông báo "Email này đã có hồ sơ. Hãy đăng nhập bằng mật khẩu." rồi đăng xuất, không tạo trùng.
+
+### Luồng tài khoản và vào CLB
+
+1. **Đăng ký tài khoản** tại `/signup` (link từ `/login`):
+   - Điền thông tin cá nhân, visa, mật khẩu. Không chọn CLB.
+   - Submit: tạo Firebase Auth user → ghi `users/{uid}` (role=`member_user`, không clubId). Không tạo `club-members`.
+   - Vào app ở trạng thái **Chưa vào CLB**.
+   - **Lưu ý**: `createUserWithEmailAndPassword` tự đăng nhập user mới.
+
+2. **Đăng ký vào CLB** tại `/club/join`:
+   - Chọn khu vực + CLB (auto-select Kanto + Akabane)
+   - Tạo `club-members` status=`pending` (tên/email lấy từ hồ sơ)
+   - Không gửi lại nếu đã có bản ghi pending/active
+
+3. **Admin/HLV duyệt** tại `/admin/registrations` hoặc `/coach/registrations`:
    - Filter: Khu vực (từ `kChihoList`) + Câu lạc bộ (từ `clubsStreamProvider`, lọc theo khu vực)
-   - Data source: `allClubMembersStreamProvider` (collection `club-members`) — **không** phải collection `registrations`
-   - Approve: `updateMemberStatus(id, 'active')` | Reject: `deleteMember(id)`
+   - Data source admin: `allClubMembersStreamProvider`. HLV: `clubMembersStreamProvider(clubId)` với `where clubId == CLB đang chọn`. Collection `club-members` — **không** phải `registrations`
+   - Approve: `club-members.status=active` và `update` `clubId/clubName/regionId/regionName` vào `users/{userId}` (HLV không đọc users) | Reject: `deleteMember(id)`
    - Mỗi card hiển thị: tên, email, badge CLB (primary color), badge khu vực (orange), ngày đăng ký
+
+Thành viên cũ đã có `clubId` + `club-members` active giữ nguyên.
+
+### Xoá tài khoản (App Store 5.1.1(v))
+
+- `/profile` cuối màn: **Xoá tài khoản** chữ đỏ. Admin không tự xoá; hiện "Liên hệ quản trị viên khác để xoá".
+- Sheet nói rõ xoá hồ sơ, đăng ký CLB, tài khoản đăng nhập; không khôi phục được. HLV: email vẫn trong `coachEmails`, admin gỡ sau.
+- Xác thực lại: mật khẩu, hoặc Google nếu tài khoản Google. Nút đỏ xác nhận.
+- Thứ tự: xác thực lại → gỡ uid khỏi `groups.memberIds` → xoá `club-members` của mình → xoá `users/{uid}` → xoá Auth user → `/logged-out`.
+- Lỗi giữa chừng: báo trong sheet, bấm lại chạy tiếp (mỗi bước idempotent). `accountDeletionInProgressProvider` giữ router/bootstrap không đẩy `/onboarding` và không tự tạo lại `users/{uid}`.
 
 ### Scoping dữ liệu
 
@@ -165,37 +211,46 @@ Các model sau có `clubId` và/hoặc `regionId` để phân quyền dữ liệ
 | `RegistrationModel` | `clubId?`, `clubName?` |
 | `ClubMemberModel` | `clubId` (existing) |
 
-Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ `currentUserClubIdProvider`/`currentUserRegionIdProvider`.
+Khi HLV tạo session/announcement/group, `clubId`/`regionId` tự điền từ `currentUserClubIdProvider`/`currentUserRegionIdProvider` (CLB đang chọn). Sửa/xoá session, thông báo, nhóm của CLB khác CLB đang chọn bị chặn trên client.
 
-### Coach user doc (tạo khi admin tạo CLB)
+### Dữ liệu CLB và HLV
 
-```dart
-await AuthRepository().saveUserProfile(coachUid, {
-  'role': 'coach',
-  'clubId': clubId,           // Firestore doc ID của CLB
-  'clubName': '...',
-  'regionId': '...',
-  'regionName': '...',
-  'coachName': '...',
-  'coachEmail': '...',
-  'createdAt': Timestamp.fromDate(DateTime.now()),
-});
-```
+`clubs/{id}`:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `name`, `regionId`, `regionName` | Tên và khu vực |
+| `coaches` | `[{email, name}]` — email trim + lowercase, không trùng trong 1 CLB |
+| `coachEmails` | `[email]` — luôn ghi cùng `coaches` |
+| `coachEmail` / `coachName` / `coachUid` | Trường cũ, chỉ đọc. `ClubModel.fromFirestore` dựng 1 HLV nếu chưa có `coaches` |
+| `createdAt` | Thời điểm tạo |
+
+- 1 CLB có nhiều HLV, 1 HLV đứng nhiều CLB.
+- Không tạo tài khoản Auth / mật khẩu / email đặt mật khẩu khi thêm HLV.
+- Thêm/sửa/gỡ HLV dùng transaction. Lần đầu sửa danh sách HLV của CLB cũ thì ghi `coaches`/`coachEmails` và xoá 3 trường cũ.
+- Đổi tên/khu vực CLB cập nhật `clubName`/`regionId`/`regionName` trên `club-members` và `users` cùng `clubId`, batch tối đa 500 thao tác.
+- Quyền HLV theo `coachEmails` chỉ khi `emailVerified == true`. Gỡ khỏi CLB thì mất quyền ngay, không cần sửa `users/{uid}`.
 
 ---
 
 ## Firebase / Backend
 
-**Project ID:** `clb-app-334c2` | Config: `lib/firebase_options.dart` | Rules: `firestore.rules`
+**Prod Project ID:** `clb-app-334c2` | **Dev Project ID:** `kafinit-dev` | Config: `lib/core/config/firebase_env.dart` (`lib/firebase_options_dev.dart`, `lib/firebase_options_prod.dart`) | Rules: `firestore.rules` | `.firebaserc` aliases: `dev`, `prod` (default `prod`)
+
+Rules mặc định **cấm**. `myEmail()` chỉ có giá trị khi `email_verified == true`. `isCoachOf(clubId)`: `coachEmails` chứa `myEmail()` hoặc CLB cũ `coachUid == uid`.
 
 | Collection | Đọc | Ghi |
 |---|---|---|
-| `sessions` | Public | Authenticated |
-| `groups` | Public | Authenticated |
-| `announcements` | Public | Authenticated |
-| `clubs` | Public | Authenticated |
-| `club-members` | Authenticated | Create: public, Update/Delete: auth |
-| `registrations` | Authenticated | Create: public, Update/Delete: auth | ⚠️ Legacy — không còn dùng cho luồng đăng ký mới |
+| `sessions` | Public | Admin; hoặc HLV của `clubId` trên document cũ **và** mới. Không có `clubId`: chỉ admin |
+| `groups` | Public | Như `sessions`. Thành viên chỉ được tự xoá uid của mình khỏi `memberIds` |
+| `announcements` | Public | Như `sessions` |
+| `clubs` | Public | Admin. Document: `coaches[{email,name}]`, `coachEmails[]`; trường cũ `coachEmail`/`coachName`/`coachUid` chỉ đọc |
+| `users` | Chính mình, admin | Create: chính mình, `role=member_user`, không có clubId/clubName/regionId/regionName. Update: chính mình không đổi role/email/CLB/createdAt; admin mọi trường; HLV chỉ 4 trường CLB khi duyệt vào CLB mình đứng. Delete: chính mình, admin |
+| `club-members` | Chính mình (`userId` hoặc `memberEmail==myEmail()`), admin, HLV của `clubId` | Create: đã đăng nhập, `userId==uid`, `status=pending`. Update: admin; HLV của clubId (không đổi clubId/userId); chính mình chỉ `memberName`. Delete: admin, HLV của clubId, chính mình |
+| `registrations` | Admin | Create: public. Update/Delete: admin. ⚠️ Legacy |
+| `fund_members`, `fund_expenses` | Admin | Admin |
+
+List query phải tự thoả rules (Firestore không lọc hộ). Admin: `club-members` `orderBy joinedAt`; `users`/`club-members` `where clubId`. HLV: `club-members` `where clubId == CLB đang chọn` (`membersStream` / `clubMembersStreamProvider`). Thành viên: `where userId == uid`; `findByEmail` chỉ khi email đã xác minh.
 
 **Cloud Functions** (`functions/index.js`):
 - `notifyOnSessionChange` — FCM tới topic `schedule_updates` khi session thay đổi
@@ -283,8 +338,8 @@ Container(
 | Fund | Unpaid row | `Colors.yellow.shade50` bg, text `Colors.orange.shade800` |
 | Fund | Header | `colorScheme.primaryContainer` |
 | Registration | Avatar | `colorScheme.primaryContainer` bg |
-| Drawer | Header bg | `colorScheme.primary` |
-| Drawer | Selected item | `colorScheme.primary` text + icon |
+| Drawer | Header | nền `#FFFFFF`, nút đóng `#767676`, vạch dưới `0xFF1565C0` 4px |
+| Drawer | Selected item | không tô nền, không đổi màu hay độ đậm; giữ Semantics selected |
 | Admin | Delete action | `Colors.red[400]` |
 
 ---
@@ -615,7 +670,11 @@ CircleAvatar(
 
 ```bash
 flutter pub get                      # Cài dependencies
-flutter run                          # Chạy app
+flutter run --flavor dev --dart-define-from-file=config/dev.json
+flutter run --flavor prod --release --dart-define-from-file=config/prod.json
+flutter build appbundle --flavor prod --dart-define-from-file=config/prod.json
+flutter build ipa --flavor prod --dart-define-from-file=config/prod.json
+flutter build web --release --dart-define-from-file=config/prod.json   # web không có flavor
 flutter analyze                      # Lint check
 cd functions && npm run serve        # Emulator Cloud Functions
 cd functions && npm run deploy       # Deploy Cloud Functions

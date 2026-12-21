@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/coach_access.dart';
 import '../groups/group_provider.dart';
 import 'schedule_provider.dart';
 import 'session_model.dart';
@@ -24,8 +26,14 @@ const _kPresetColors = [
 class SessionFormScreen extends ConsumerStatefulWidget {
   final SessionModel? session;
   final DateTime? initialDate;
+  final bool copying;
 
-  const SessionFormScreen({super.key, this.session, this.initialDate});
+  const SessionFormScreen({
+    super.key,
+    this.session,
+    this.initialDate,
+    this.copying = false,
+  });
 
   @override
   ConsumerState<SessionFormScreen> createState() => _SessionFormScreenState();
@@ -45,7 +53,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
   Set<String> _selectedGroupIds = {};
   bool _isLoading = false;
 
-  bool get _isEditing => widget.session != null;
+  bool get _isEditing => widget.session != null && !widget.copying;
 
   @override
   void initState() {
@@ -122,6 +130,20 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
 
       final coachClubId = ref.read(currentUserClubIdProvider);
       final coachRegionId = ref.read(currentUserRegionIdProvider);
+      final isCoach = ref.read(isCoachProvider);
+      final isAdmin = ref.read(isAdminProvider);
+
+      if (isCoach &&
+          _isEditing &&
+          !coachCanManageClubId(
+            isAdmin: isAdmin,
+            isCoach: isCoach,
+            selectedClubId: coachClubId,
+            resourceClubId: widget.session!.clubId,
+          ) &&
+          widget.session!.clubId != null) {
+        throw StateError('Không có quyền sửa buổi tập của CLB khác');
+      }
 
       if (_isEditing) {
         final updated = widget.session!.copyWith(
@@ -150,8 +172,16 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
           clubName: _clubNameCtrl.text.trim(),
           clubColorValue: _selectedColor.toARGB32(),
           groupIds: groupIds,
-          clubId: coachClubId,
-          regionId: coachRegionId,
+          clubId: isCoach
+              ? coachClubId
+              : (widget.copying
+                  ? widget.session?.clubId ?? coachClubId
+                  : coachClubId),
+          regionId: isCoach
+              ? coachRegionId
+              : (widget.copying
+                  ? widget.session?.regionId ?? coachRegionId
+                  : coachRegionId),
           createdAt: now,
           updatedAt: now,
         );
@@ -172,22 +202,29 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
   @override
   Widget build(BuildContext context) {
     final isCoach = ref.watch(isCoachProvider);
-    final profile = ref.watch(userProfileProvider).valueOrNull;
     final coachClubId = ref.watch(currentUserClubIdProvider);
+    final coachClubName = ref.watch(currentUserClubNameProvider);
 
     // Pre-fill club name for coach when creating a new session
-    if (isCoach && !_isEditing && _clubNameCtrl.text.isEmpty) {
-      final coachClubName = profile?['clubName'] as String?;
-      if (coachClubName != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _clubNameCtrl.text = coachClubName);
-        });
-      }
+    if (isCoach &&
+        !_isEditing &&
+        coachClubName != null &&
+        coachClubName.isNotEmpty &&
+        _clubNameCtrl.text != coachClubName) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _clubNameCtrl.text = coachClubName);
+      });
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Sửa buổi tập' : 'Thêm buổi tập'),
+        title: Text(
+          widget.copying
+              ? 'Sao chép buổi tập'
+              : _isEditing
+                  ? 'Sửa buổi tập'
+                  : 'Thêm buổi tập',
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -365,7 +402,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
               const SizedBox(height: 8),
               ref.watch(groupsStreamProvider).when(
                 loading: () => const CircularProgressIndicator(),
-                error: (e, _) => Text('Lỗi: $e'),
+                error: (e, _) => StreamErrorView(error: e),
                 data: (groups) {
                   final visibleGroups = isCoach
                       ? groups.where((g) => g.clubId == coachClubId).toList()
@@ -414,7 +451,13 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white),
                     )
-                  : Text(_isEditing ? 'Cập nhật' : 'Thêm buổi tập'),
+                  : Text(
+                      widget.copying
+                          ? 'Lưu bản sao'
+                          : _isEditing
+                              ? 'Cập nhật'
+                              : 'Thêm buổi tập',
+                    ),
             ),
           ],
         ),

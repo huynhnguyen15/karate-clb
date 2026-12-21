@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
 import '../clubs/club_member_model.dart';
 import '../clubs/club_provider.dart';
@@ -12,61 +13,61 @@ class CoachMemberScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final clubId = ref.watch(currentUserClubIdProvider);
-    final profile = ref.watch(userProfileProvider).valueOrNull;
-    final clubName = profile?['clubName'] as String? ?? 'Câu lạc bộ';
-    final allMembersAsync = ref.watch(allClubMembersStreamProvider);
+    final clubId = ref.watch(currentUserClubIdProvider) ?? '';
+    final clubName = ref.watch(currentUserClubNameProvider) ?? 'Câu lạc bộ';
+    final membersAsync = clubId.isEmpty
+        ? const AsyncValue<List<ClubMemberModel>>.data([])
+        : ref.watch(clubMembersStreamProvider(clubId));
 
-    final members = allMembersAsync.valueOrNull
-            ?.where((m) => m.clubId == clubId)
-            .toList() ??
-        [];
+    final members = membersAsync.valueOrNull ?? [];
 
     return Scaffold(
       appBar: AppBar(
         title: Text('Thành viên - $clubName'),
       ),
-      body: allMembersAsync.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : members.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.person_off_outlined,
-                          size: 64, color: Colors.grey.shade300),
-                      const SizedBox(height: 16),
-                      Text('CLB chưa có thành viên',
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(color: Colors.grey)),
-                    ],
-                  ),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: membersAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => StreamErrorView(error: e),
+        data: (_) => members.isEmpty
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
-                      child: Text(
-                        '${members.length} thành viên',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView.builder(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 12),
-                        itemCount: members.length,
-                        itemBuilder: (context, i) =>
-                            _MemberCard(member: members[i]),
-                      ),
-                    ),
+                    Icon(Icons.person_off_outlined,
+                        size: 64, color: Colors.grey.shade300),
+                    const SizedBox(height: 16),
+                    Text('CLB chưa có thành viên',
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: Colors.grey)),
                   ],
                 ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    child: Text(
+                      '${members.length} thành viên',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: members.length,
+                      itemBuilder: (context, i) =>
+                          _MemberCard(member: members[i]),
+                    ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }
