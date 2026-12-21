@@ -103,7 +103,7 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField), 'secret1');
-    await tester.tap(find.text('Xoá tài khoản'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Xoá tài khoản'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mất kết nối mạng. Vui lòng thử lại.'), findsOneWidget);
@@ -130,7 +130,7 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField), 'secret1');
-    await tester.tap(find.text('Xoá tài khoản'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Xoá tài khoản'));
     await tester.pumpAndSettle();
 
     expect(find.text('logged-out'), findsOneWidget);
@@ -156,7 +156,7 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField), 'secret1');
-    await tester.tap(find.text('Xoá tài khoản'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Xoá tài khoản'));
     await tester.pump();
 
     final cancel = tester.widget<TextButton>(
