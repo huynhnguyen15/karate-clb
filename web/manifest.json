@@ -1,11 +1,11 @@
 {
-    "name": "clb_app",
-    "short_name": "clb_app",
+    "name": "Lịch Tập Akabane",
+    "short_name": "Lịch Tập Akabane",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Lịch tập CLB Karate Akabane",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

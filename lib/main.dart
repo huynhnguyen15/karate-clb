@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -38,7 +39,7 @@ class ClbApp extends ConsumerWidget {
     ref.watch(accountDeletionAuthGuardProvider);
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
-      title: 'CLB Lịch Tập',
+      title: kIsWeb ? 'Lịch Tập Akabane' : 'CLB Lịch Tập',
       theme: appTheme,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
