@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/widgets/dojo_mark.dart';
 import '../guest/guest_user_model.dart';
 import '../guest/guest_user_repository.dart';
 import 'account_profile_form.dart';
@@ -121,8 +120,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       appBar: AppBar(title: const Text('Đăng ký tài khoản')),
       body: Form(
@@ -130,22 +127,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Column(
-                children: [
-                  const DojoMark(patchSize: 56, beltWidth: 96),
-                  const SizedBox(height: 12),
-                  Text('Tạo tài khoản',
-                      style: theme.textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold)),
-                  Text('Điền thông tin cá nhân. Bạn có thể đăng ký vào CLB sau.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: Colors.grey.shade600)),
-                ],
-              ),
-            ),
             AccountProfileFormFields(
               nameCtrl: _nameCtrl,
               emailCtrl: _emailCtrl,
