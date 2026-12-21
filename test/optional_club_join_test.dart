@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:clb_app/core/theme/app_theme.dart';
@@ -15,6 +16,18 @@ ClubModel _akabane() {
   return ClubModel(
     id: 'akabane',
     name: 'Akabane',
+    regionId: 'kanto',
+    regionName: 'Kanto',
+    coaches: const [ClubCoach(email: 'hlv@mail.com', name: 'Hải')],
+    coachEmails: const ['hlv@mail.com'],
+    createdAt: DateTime(2024, 1, 1),
+  );
+}
+
+ClubModel _otherKantoClub() {
+  return ClubModel(
+    id: 'other',
+    name: 'Nerima',
     regionId: 'kanto',
     regionName: 'Kanto',
     coaches: const [ClubCoach(email: 'hlv@mail.com', name: 'Hải')],
@@ -51,7 +64,7 @@ class _PickerHost extends StatefulWidget {
 
 class _PickerHostState extends State<_PickerHost> {
   final formKey = GlobalKey<FormState>();
-  bool joinNow = false;
+  bool joinNow = true;
   String? selectedRegionId;
   ClubModel? selectedClub;
   bool submitted = false;
@@ -223,63 +236,102 @@ void main() {
     expect(join, contains('requestPendingJoin'));
     expect(signup, contains('joinClubAfterAccountCreated'));
     expect(onboarding, contains('joinClubAfterAccountCreated'));
+    expect(signup, contains('bool _joinClubNow = true'));
+    expect(onboarding, contains('bool _joinClubNow = true'));
     expect(repo, contains('requestPendingClubJoin'));
     expect(signup, isNot(contains('ClubMemberModel(')));
     expect(onboarding, isNot(contains('ClubMemberModel(')));
     expect(join, isNot(contains('addMember(')));
   });
 
-  testWidgets('switch mặc định tắt, không hiện chọn CLB', (tester) async {
+  testWidgets('switch mặc định bật, chọn sẵn Kanto + Akabane', (tester) async {
     await _pumpPicker(tester, clubs: [_akabane()]);
 
     expect(find.text('Câu lạc bộ (không bắt buộc)'), findsOneWidget);
     expect(find.text('Đăng ký vào câu lạc bộ ngay'), findsOneWidget);
     final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
-    expect(tile.value, isFalse);
-    expect(find.text('Khu vực *'), findsNothing);
-    expect(find.text('Câu lạc bộ *'), findsNothing);
+    expect(tile.value, isTrue);
+    expect(find.text('Khu vực *'), findsOneWidget);
+    expect(find.text('Câu lạc bộ *'), findsOneWidget);
+    final host = tester.state<_PickerHostState>(find.byType(_PickerHost));
+    expect(host.selectedRegionId, 'kanto');
+    expect(host.selectedClub?.name, 'Akabane');
   });
 
   testWidgets('tắt switch thì submit được, không cần chọn CLB', (tester) async {
     await _pumpPicker(tester, clubs: [_akabane()]);
 
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Tạo tài khoản'));
     await tester.pumpAndSettle();
 
     final host = tester.state<_PickerHostState>(find.byType(_PickerHost));
+    expect(host.joinNow, isFalse);
     expect(host.submitted, isTrue);
-    expect(host.selectedClub, isNull);
   });
 
   testWidgets('bật switch mà chưa chọn CLB thì không submit', (tester) async {
     await _pumpPicker(tester, clubs: const []);
-
-    await tester.tap(find.byType(SwitchListTile));
-    await tester.pumpAndSettle();
 
     expect(find.text('Khu vực *'), findsOneWidget);
     await tester.tap(find.text('Tạo tài khoản'));
     await tester.pumpAndSettle();
 
     final host = tester.state<_PickerHostState>(find.byType(_PickerHost));
+    expect(host.joinNow, isTrue);
     expect(host.submitted, isFalse);
     expect(find.text('Vui lòng chọn câu lạc bộ'), findsWidgets);
   });
 
-  testWidgets('bật switch thì auto-select Kanto + Akabane như màn vào CLB',
+  testWidgets('danh sách CLB chưa tải xong thì bật switch nhưng để trống CLB',
       (tester) async {
-    await _pumpPicker(tester, clubs: [_akabane()]);
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final clubs = StreamController<List<ClubModel>>();
+    addTearDown(clubs.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          clubsStreamProvider.overrideWith((ref) => clubs.stream),
+        ],
+        child: const _PickerHost(),
+      ),
+    );
+    await tester.pump();
 
-    await tester.tap(find.byType(SwitchListTile));
-    await tester.pumpAndSettle();
+    final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+    expect(tile.value, isTrue);
+    final host = tester.state<_PickerHostState>(find.byType(_PickerHost));
+    expect(host.selectedClub, isNull);
+
+    await tester.tap(find.text('Tạo tài khoản'));
+    await tester.pump();
+
+    expect(host.submitted, isFalse);
+    expect(find.text('Vui lòng chọn câu lạc bộ'), findsWidgets);
+  });
+
+  testWidgets('không có Akabane thì bật switch nhưng để trống CLB',
+      (tester) async {
+    await _pumpPicker(tester, clubs: [_otherKantoClub()]);
 
     final host = tester.state<_PickerHostState>(find.byType(_PickerHost));
     expect(host.joinNow, isTrue);
-    expect(host.selectedRegionId, 'kanto');
-    expect(host.selectedClub?.name, 'Akabane');
+    expect(host.selectedClub, isNull);
+    expect(find.text('Khu vực *'), findsOneWidget);
+
+    await tester.tap(find.text('Tạo tài khoản'));
+    await tester.pumpAndSettle();
+
+    expect(host.submitted, isFalse);
+    expect(find.text('Vui lòng chọn câu lạc bộ'), findsWidgets);
   });
 
-  testWidgets('SignupScreen có khối CLB không bắt buộc, switch tắt',
+  testWidgets('SignupScreen có khối CLB không bắt buộc, switch bật',
       (tester) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -301,7 +353,7 @@ void main() {
 
     expect(find.text('Câu lạc bộ (không bắt buộc)'), findsOneWidget);
     final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
-    expect(tile.value, isFalse);
-    expect(find.text('Khu vực *'), findsNothing);
+    expect(tile.value, isTrue);
+    expect(find.text('Khu vực *'), findsOneWidget);
   });
 }

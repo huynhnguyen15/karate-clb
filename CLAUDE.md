@@ -156,7 +156,7 @@ Menu trái: hàng đầu chỉ gồm chip trạng thái CLB (nếu có) và nút
 | Thời gian đã tập luyện | Không bắt buộc. `DropdownButtonFormField` có mục `Chưa chọn` (null). Để trống thì không ghi field |
 | Mật khẩu | Tối thiểu 6 ký tự |
 | Xác nhận mật khẩu | Phải khớp với mật khẩu |
-| Câu lạc bộ | Không bắt buộc. Switch `Đăng ký vào câu lạc bộ ngay`, mặc định tắt. Bật thì chọn khu vực + CLB (`ClubPickerFields`, mặc định Kanto + Akabane). Bật mà chưa chọn CLB thì không submit |
+| Câu lạc bộ | Không bắt buộc. Switch `Đăng ký vào câu lạc bộ ngay`, mặc định bật, chọn sẵn Kanto + Akabane. Vẫn tắt được. Bật thì chọn khu vực + CLB (`ClubPickerFields`). Danh sách CLB chưa tải xong hoặc không có Akabane thì để trống CLB. Bật mà chưa chọn CLB thì không submit |
 
 **Tab navigation:** Tất cả `TextFormField` có `textInputAction: TextInputAction.next` + `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()`. Field cuối (`Xác nhận mật khẩu`) dùng `TextInputAction.done`.
 
@@ -175,7 +175,7 @@ Bật theo `ENABLE_GOOGLE_SIGN_IN` (`AppConfig.enableGoogleSignIn`). Dev và pro
 
 1. **Đăng ký tài khoản** tại `/signup` (link từ `/login`) và hoàn tất hồ sơ tại `/onboarding` (Google Sign-In):
    - Điền thông tin cá nhân, visa, mật khẩu (`/signup`). Cuối form, trước nút submit: khối **Câu lạc bộ (không bắt buộc)** (`OptionalClubPicker`).
-   - Switch `Đăng ký vào câu lạc bộ ngay`, mặc định **tắt**. Bật thì hiện chọn khu vực + CLB giống `/club/join` (auto-select Kanto + Akabane). Bật mà chưa chọn CLB thì báo lỗi, không submit. Tắt thì không kiểm tra CLB.
+   - Switch `Đăng ký vào câu lạc bộ ngay`, mặc định **bật**, chọn sẵn Kanto + Akabane giống `/club/join`. Vẫn tắt được. Danh sách CLB chưa tải xong hoặc không có Akabane thì để trống CLB. Bật mà chưa chọn CLB thì báo lỗi, không submit. Tắt thì không kiểm tra CLB.
    - Submit: tạo Firebase Auth user (chỉ `/signup`) → ghi `users/{uid}` (role=`member_user`, **không** clubId — rules cấm). Nếu đã chọn CLB thì tạo `club-members` status=`pending` cho chính mình bằng `requestPendingClubJoin` / `ClubMemberRepository.requestPendingJoin` (cùng hàm với `/club/join`; tên/email lấy từ hồ sơ vừa tạo, `userId` = uid).
    - Tắt switch: không tạo `club-members`. Vào app ở trạng thái **Chưa vào CLB**.
    - Gửi CLB thành công: SnackBar `Đã tạo tài khoản và gửi đăng ký vào <tên CLB>. Chờ HLV duyệt.`

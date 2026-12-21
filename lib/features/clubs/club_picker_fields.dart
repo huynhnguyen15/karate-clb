@@ -11,12 +11,17 @@ class ClubPickerFields extends ConsumerStatefulWidget {
   final ValueChanged<String?> onRegionChanged;
   final ValueChanged<ClubModel?> onClubChanged;
 
+  /// `true`: chỉ chọn sẵn khi có Akabane ở Kanto; không có thì để trống.
+  /// `false`: fallback CLB Kanto khác hoặc CLB đầu tiên (`/club/join`).
+  final bool requireAkabaneDefault;
+
   const ClubPickerFields({
     super.key,
     required this.selectedRegionId,
     required this.selectedClub,
     required this.onRegionChanged,
     required this.onClubChanged,
+    this.requireAkabaneDefault = false,
   });
 
   @override
@@ -37,18 +42,27 @@ class _ClubPickerFieldsState extends ConsumerState<ClubPickerFields> {
         if (!_defaultsSet && clubs.isNotEmpty && widget.selectedClub == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            final akabane = clubs.firstWhere(
-              (c) =>
-                  c.regionId == 'kanto' &&
-                  c.name.toLowerCase().contains('akabane'),
-              orElse: () => clubs.firstWhere(
-                (c) => c.regionId == 'kanto',
-                orElse: () => clubs.first,
-              ),
-            );
+            ClubModel? akabane;
+            for (final c in clubs) {
+              if (c.regionId == 'kanto' &&
+                  c.name.toLowerCase().contains('akabane')) {
+                akabane = c;
+                break;
+              }
+            }
             setState(() => _defaultsSet = true);
-            widget.onRegionChanged(akabane.regionId);
-            widget.onClubChanged(akabane);
+            if (akabane != null) {
+              widget.onRegionChanged(akabane.regionId);
+              widget.onClubChanged(akabane);
+              return;
+            }
+            if (widget.requireAkabaneDefault) return;
+            final fallback = clubs.firstWhere(
+              (c) => c.regionId == 'kanto',
+              orElse: () => clubs.first,
+            );
+            widget.onRegionChanged(fallback.regionId);
+            widget.onClubChanged(fallback);
           });
         }
 

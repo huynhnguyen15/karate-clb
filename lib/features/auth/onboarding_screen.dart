@@ -34,7 +34,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   GuestTrainingPurpose? _purpose;
   GuestTrainingExperience? _experience;
   bool _isLoading = false;
-  bool _joinClubNow = false;
+  bool _joinClubNow = true;
   String? _selectedRegionId;
   ClubModel? _selectedClub;
 

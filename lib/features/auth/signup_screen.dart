@@ -35,7 +35,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _obscurePass = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
-  bool _joinClubNow = false;
+  bool _joinClubNow = true;
   String? _selectedRegionId;
   ClubModel? _selectedClub;
 

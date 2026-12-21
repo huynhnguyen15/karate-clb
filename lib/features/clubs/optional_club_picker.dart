@@ -43,6 +43,7 @@ class OptionalClubPicker extends StatelessWidget {
             selectedClub: selectedClub,
             onRegionChanged: onRegionChanged,
             onClubChanged: onClubChanged,
+            requireAkabaneDefault: true,
           ),
         ],
       ],
