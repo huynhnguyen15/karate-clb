@@ -446,6 +446,20 @@ void main() {
       expectCloseButtonOnRight(tester);
       expectRoundedDrawer(tester, width: 292);
       await expectMenuItem(tester, 'CLB: Akabane');
+      final picker = tester.widget<Material>(
+        find.ancestor(
+          of: find.text('CLB: Akabane'),
+          matching: find.byType(Material),
+        ).first,
+      );
+      expect(picker.color, AppTokens.paper);
+      expect(
+        picker.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppTokens.line),
+        ),
+      );
       await expectMenuItem(tester, 'Nhóm của tôi');
       await expectMenuItem(tester, 'Đăng xuất');
     } finally {
@@ -502,6 +516,51 @@ void main() {
     );
     await expectMenuItem(tester, 'Duyệt đăng ký');
     expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('đầu menu nền trắng, viền dưới, không vòng tròn đỏ',
+      (tester) async {
+    await pumpDrawer(
+      tester,
+      textScale: 1,
+      overrides: [
+        isGuestProvider.overrideWithValue(true),
+        isAdminProvider.overrideWithValue(false),
+        isCoachProvider.overrideWithValue(false),
+        isMemberProvider.overrideWithValue(false),
+        userProfileProvider.overrideWith((ref) => Stream.value(null)),
+        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        roleReadyProvider.overrideWithValue(true),
+      ],
+    );
+
+    final header = tester.widgetList<DecoratedBox>(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(DecoratedBox),
+      ),
+    ).firstWhere((box) {
+      final decoration = box.decoration;
+      return decoration is BoxDecoration &&
+          decoration.color == AppTokens.card &&
+          decoration.border?.bottom.color == AppTokens.line;
+    });
+    expect(header.decoration, isA<BoxDecoration>());
+
+    expect(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byWidgetPredicate((widget) {
+          if (widget is! Container) return false;
+          final decoration = widget.decoration;
+          return decoration is BoxDecoration &&
+              decoration.shape == BoxShape.circle &&
+              decoration.color == AppTokens.primary;
+        }),
+      ),
+      findsNothing,
+    );
+    expect(tester.widget<Text>(find.text('KAVIJA')).style?.color, AppTokens.ink);
   });
 
   testWidgets('drawer rộng tối đa 292 trên màn 1000', (tester) async {

@@ -476,143 +476,130 @@ class _DrawerHeader extends StatelessWidget {
         ? clubName!
         : 'Karatedo Akabane';
 
-    return ClipRect(
-      child: ColoredBox(
-        color: AppTokens.ink,
-        child: Stack(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppTokens.card,
+        border: Border(bottom: BorderSide(color: AppTokens.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 4, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Positioned(
-              right: -26,
-              top: -26,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: const BoxDecoration(
-                  color: AppTokens.primary,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 4, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: kIsWeb
-                            ? const Align(
-                                alignment: Alignment.centerLeft,
-                                child: ClubLogo(height: 56),
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'KAVIJA',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppTokens.onPrimary,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                  Text(
-                                    subtitle,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppTokens.onPrimary
-                                          .withValues(alpha: 0.7),
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: kIsWeb
+                      ? const Align(
+                          alignment: Alignment.centerLeft,
+                          child: ClubLogo(height: 56),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'KAVIJA',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppTokens.ink,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                letterSpacing: 0.5,
                               ),
-                      ),
-                      if (showClose)
-                        IconButton(
-                          tooltip: 'Đóng menu',
-                          onPressed: onClose,
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: AppTokens.minTap,
-                            minHeight: AppTokens.minTap,
-                          ),
-                          icon: const Icon(
-                            Icons.close,
-                            color: AppTokens.onPrimary,
-                          ),
+                            ),
+                            Text(
+                              subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTokens.ink,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
-                    ],
+                ),
+                if (showClose)
+                  IconButton(
+                    tooltip: 'Đóng menu',
+                    onPressed: onClose,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: AppTokens.minTap,
+                      minHeight: AppTokens.minTap,
+                    ),
+                    icon: const Icon(
+                      Icons.close,
+                      color: AppTokens.ink,
+                    ),
                   ),
-                  if (statusChip != null) ...[
-                    const SizedBox(height: 10),
-                    AppStatusChip(label: statusChip!),
-                  ],
-                  if (onPickClub != null) ...[
-                    const SizedBox(height: 14),
-                    Material(
-                      color: AppTokens.onPrimary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
-                        onTap: onPickClub,
-                        borderRadius: BorderRadius.circular(12),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: AppTokens.minTap,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'CLB: ${selectedClub?.name ?? coachClubs.first.name}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppTokens.onPrimary,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ),
-                                const Flexible(
-                                  child: Text(
-                                    'Đổi',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppTokens.onPrimary,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.expand_more,
-                                  color: AppTokens.onPrimary,
-                                  size: 18,
-                                ),
-                              ],
+              ],
+            ),
+            if (statusChip != null) ...[
+              const SizedBox(height: 10),
+              AppStatusChip(label: statusChip!),
+            ],
+            if (onPickClub != null) ...[
+              const SizedBox(height: 14),
+              Material(
+                color: AppTokens.paper,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: AppTokens.line),
+                ),
+                child: InkWell(
+                  onTap: onPickClub,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppTokens.minTap,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'CLB: ${selectedClub?.name ?? coachClubs.first.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTokens.ink,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                        ),
+                          const Flexible(
+                            child: Text(
+                              'Đổi',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppTokens.ink,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.expand_more,
+                            color: AppTokens.ink,
+                            size: 18,
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
