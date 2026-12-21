@@ -4,17 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/theme/app_tokens.dart';
+import '../announcements/announcement_provider.dart';
 import '../auth/auth_provider.dart';
+import '../clubs/club_model.dart';
 import '../clubs/club_provider.dart';
 import '../clubs/coach_invite_banner.dart';
 import 'schedule_provider.dart';
 import 'session_detail_sheet.dart';
-import 'holidays.dart';
-import 'month_header_art.dart';
 import 'session_model.dart';
-import '../../shared/linked_notes.dart';
 import '../../shared/open_library.dart';
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/loading_widget.dart';
 import '../../shared/widgets/stream_error_view.dart';
 
@@ -32,8 +33,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   void initState() {
     super.initState();
-    _focusedDay = DateTime.now();
-    _selectedDay = DateTime.now();
+    final now = DateTime.now();
+    _focusedDay = now;
+    _selectedDay = now;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(selectedDayProvider.notifier).state = sessionDayKey(now);
+    });
+  }
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _focusedDay = DateTime(_focusedDay.year, _focusedDay.month + delta);
+    });
   }
 
   @override
@@ -41,15 +53,24 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final isAdmin = ref.watch(isAdminProvider);
     final isCoach = ref.watch(isCoachProvider);
     final isMember = ref.watch(isMemberProvider);
+    final isGuest = ref.watch(isGuestProvider);
     final membership = ref.watch(effectiveClubMembershipProvider);
     final sessionsAsync = ref.watch(sessionsStreamProvider);
     final sessionsByDate = ref.watch(filteredSessionsByDateProvider);
     final selectedSessions = ref.watch(selectedDaySessionsProvider);
+    final upcoming = _upcomingSessions(ref.watch(filteredSessionsProvider));
+    final clubs =
+        ref.watch(clubsStreamProvider).valueOrNull ?? const <ClubModel>[];
+    final monthClubs = _clubsInMonth(sessionsByDate, _focusedDay, clubs);
+    final announcements = ref.watch(filteredAnnouncementsProvider);
+    final latestAnnouncement =
+        announcements.isEmpty ? null : announcements.first;
+    final wide = isWideLayout(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F7FB),
+      backgroundColor: AppTokens.paper,
       appBar: AppBar(
-        title: const Text('Lịch tập luyện'),
+        title: const Text('Lịch tập'),
         actions: [
           IconButton(
             tooltip: 'Thư Viện Nhỏ Việt Nhật',
@@ -58,55 +79,41 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         ],
       ),
-      drawer: const AppDrawer(),
+      drawer: showPhoneManagementDrawer(
+        context,
+        isAdmin: isAdmin,
+        isCoach: isCoach,
+      )
+          ? const AppDrawer()
+          : null,
       body: sessionsAsync.when(
         loading: () => const LoadingWidget(),
         error: (e, _) => StreamErrorView(error: e),
-        data: (_) => LayoutBuilder(
-          builder: (context, constraints) {
-            const headerHeight = 78.0;
-            const dowHeight = 34.0;
-            final rowHeight =
-                ((constraints.maxHeight - headerHeight - dowHeight - 160) / 6)
-                    .clamp(40.0, 64.0);
-            return Column(
-          children: [
-            const CoachInviteBannerList(),
-            if (isMember && !membership.isActive)
-              _ClubStatusBanner(membership: membership),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
+        data: (_) => Builder(
+          builder: (context) {
+            const dowHeight = 28.0;
+            final calendarColumn = Column(
+              children: [
+                const CoachInviteBannerList(),
+                if (isMember && !membership.isActive)
+                  _ClubStatusBanner(membership: membership),
+                _MonthHeader(
+                  month: _focusedDay,
+                  onPrevious: () => _shiftMonth(-1),
+                  onNext: () => _shiftMonth(1),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _PosterHeader(
-                        month: _focusedDay,
-                        onPrevious: () => setState(() {
-                          _focusedDay = DateTime(
-                            _focusedDay.year,
-                            _focusedDay.month - 1,
-                          );
-                        }),
-                        onNext: () => setState(() {
-                          _focusedDay = DateTime(
-                            _focusedDay.year,
-                            _focusedDay.month + 1,
-                          );
-                        }),
-                      ),
-                      UnconstrainedBox(
-                        constrainedAxis: Axis.horizontal,
-                        alignment: Alignment.topCenter,
-                        child: SizedBox(
-                          width: constraints.maxWidth - 20,
-                          child: TableCalendar<SessionModel>(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppTokens.card,
+                      borderRadius:
+                          BorderRadius.circular(AppTokens.radiusCardLg),
+                      border: Border.all(color: AppTokens.line),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
+                      child: TableCalendar<SessionModel>(
                         locale: 'vi_VN',
                         firstDay: DateTime.utc(2024, 1, 1),
                         lastDay: DateTime.utc(2030, 12, 31),
@@ -114,7 +121,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         startingDayOfWeek: StartingDayOfWeek.monday,
                         headerVisible: false,
                         daysOfWeekHeight: dowHeight,
-                        rowHeight: rowHeight,
+                        sixWeekMonthsEnforced: false,
+                        rowHeight: wide ? 78 : 56,
                         selectedDayPredicate: (day) =>
                             isSameDay(_selectedDay, day),
                         onPageChanged: (focused) {
@@ -126,84 +134,70 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             _focusedDay = focused;
                           });
                           ref.read(selectedDayProvider.notifier).state =
-                              selected;
+                              sessionDayKey(selected);
                         },
                         calendarStyle: const CalendarStyle(
                           cellMargin: EdgeInsets.zero,
                           cellPadding: EdgeInsets.zero,
-                          tableBorder: TableBorder(
-                            horizontalInside: BorderSide(
-                              color: Color(0xFFE3EAF2),
-                            ),
-                            verticalInside: BorderSide(
-                              color: Color(0xFFE3EAF2),
-                            ),
-                          ),
+                          outsideDaysVisible: true,
                         ),
                         calendarBuilders: CalendarBuilders(
                           dowBuilder: (context, day) =>
                               _WeekdayLabel(day: day),
                           prioritizedBuilder: (context, day, focused) {
-                            final key = DateTime(
-                              day.year,
-                              day.month,
-                              day.day,
-                            );
-                            return _PosterDayCell(
+                            final daySessions = [
+                              ...(sessionsByDate[sessionDayKey(day)] ??
+                                  const <SessionModel>[]),
+                            ]..sort(
+                                (a, b) => a.startTime.compareTo(b.startTime),
+                              );
+                            return _DayCell(
                               day: day,
                               inMonth: day.month == focused.month,
                               selected: isSameDay(day, _selectedDay),
-                              sessions: sessionsByDate[key] ?? const [],
+                              today: isSameDay(day, DateTime.now()),
+                              compact: !wide,
+                              sessions: daySessions,
                             );
                           },
                         ),
-                          ),
-                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Text(
-                    DateFormat('dd/MM/yyyy').format(_selectedDay),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  const Spacer(),
-                  Text('${selectedSessions.length} buổi tập',
-                      style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
-            ),
-            Expanded(
-              child: selectedSessions.isEmpty
-                  ? Center(
-                      child: Text(
-                        'Không có buổi tập nào',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: Colors.grey),
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: selectedSessions.length,
-                      itemBuilder: (context, index) {
-                        final session = selectedSessions[index];
-                        return _SessionTile(session: session);
-                      },
+                if (monthClubs.isNotEmpty) _ClubLegend(clubs: monthClubs),
+                if (isGuest) const _GuestLoginBanner(),
+                if (!wide)
+                  Expanded(
+                    child: _DayAgenda(
+                      selectedDay: _selectedDay,
+                      sessions: selectedSessions,
+                      upcoming: upcoming,
                     ),
-            ),
-            ],
+                  ),
+              ],
+            );
+
+            if (!wide) return calendarColumn;
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 14,
+                  child: SingleChildScrollView(child: calendarColumn),
+                ),
+                Expanded(
+                  flex: 10,
+                  child: _WideSidePanel(
+                    selectedDay: _selectedDay,
+                    sessions: selectedSessions,
+                    upcoming: upcoming,
+                    latestTitle: latestAnnouncement?.title,
+                    latestDate: latestAnnouncement?.createdAt,
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -219,6 +213,696 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 }
 
+List<SessionModel> _upcomingSessions(List<SessionModel> sessions) {
+  final today = sessionDayKey(DateTime.now());
+  final upcoming = sessions.where((session) {
+    return !sessionDayKey(session.date).isBefore(today);
+  }).toList()
+    ..sort((a, b) {
+      final byDate = a.date.compareTo(b.date);
+      if (byDate != 0) return byDate;
+      return a.startTime.compareTo(b.startTime);
+    });
+  return upcoming.take(3).toList();
+}
+
+List<({String name, Color color})> _clubsInMonth(
+  Map<DateTime, List<SessionModel>> byDate,
+  DateTime month,
+  List<ClubModel> clubs,
+) {
+  final clubsById = {for (final club in clubs) club.id: club};
+  final clubsByName = {
+    for (final club in clubs) club.name.trim().toLowerCase(): club,
+  };
+  final seen = <String>{};
+  final legend = <({String name, Color color})>[];
+  for (final entry in byDate.entries) {
+    if (entry.key.year != month.year || entry.key.month != month.month) {
+      continue;
+    }
+    for (final session in entry.value) {
+      final resolved = _resolveLegendClub(session, clubsById, clubsByName);
+      if (seen.add(resolved.id)) {
+        legend.add((name: resolved.name, color: session.clubColor));
+      }
+    }
+  }
+  return legend;
+}
+
+({String id, String name}) _resolveLegendClub(
+  SessionModel session,
+  Map<String, ClubModel> clubsById,
+  Map<String, ClubModel> clubsByName,
+) {
+  final clubId = session.clubId?.trim() ?? '';
+  if (clubId.isNotEmpty) {
+    final club = clubsById[clubId];
+    final catalogName = club?.name.trim() ?? '';
+    final fallback = session.clubName.trim();
+    return (
+      id: clubId,
+      name: catalogName.isNotEmpty
+          ? catalogName
+          : (fallback.isEmpty ? 'CLB' : fallback),
+    );
+  }
+
+  final sessionName = session.clubName.trim();
+  final matched = clubsByName[sessionName.toLowerCase()];
+  if (matched != null) {
+    return (id: matched.id, name: matched.name);
+  }
+  return (
+    id: 'name:${sessionName.toLowerCase()}',
+    name: sessionName.isEmpty ? 'CLB' : sessionName,
+  );
+}
+
+String _weekdayDateLabel(DateTime day) {
+  const names = [
+    'Thứ hai',
+    'Thứ ba',
+    'Thứ tư',
+    'Thứ năm',
+    'Thứ sáu',
+    'Thứ bảy',
+    'Chủ nhật',
+  ];
+  return '${names[day.weekday - 1]}, ${DateFormat('dd/MM').format(day)}';
+}
+
+class _MonthHeader extends StatelessWidget {
+  final DateTime month;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  const _MonthHeader({
+    required this.month,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            '${month.month}',
+            style: const TextStyle(
+              color: AppTokens.primary,
+              fontSize: 34,
+              fontWeight: FontWeight.w800,
+              height: 1,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Tháng ${month.month} · ${month.year}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppTokens.ink2,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          _MonthNavButton(
+            tooltip: 'Tháng trước',
+            icon: Icons.chevron_left,
+            onPressed: onPrevious,
+          ),
+          const SizedBox(width: 6),
+          _MonthNavButton(
+            tooltip: 'Tháng sau',
+            icon: Icons.chevron_right,
+            onPressed: onNext,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthNavButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _MonthNavButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppTokens.card,
+        shape: const CircleBorder(
+          side: BorderSide(color: AppTokens.line),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: AppTokens.minTap,
+            height: AppTokens.minTap,
+            child: Icon(icon, color: AppTokens.ink, size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekdayLabel extends StatelessWidget {
+  final DateTime day;
+
+  const _WeekdayLabel({required this.day});
+
+  @override
+  Widget build(BuildContext context) {
+    const names = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    final sunday = day.weekday == DateTime.sunday;
+    return Center(
+      child: Text(
+        names[day.weekday - 1],
+        style: TextStyle(
+          color: sunday ? AppTokens.primary : AppTokens.ink2,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  final DateTime day;
+  final bool inMonth;
+  final bool selected;
+  final bool today;
+  final bool compact;
+  final List<SessionModel> sessions;
+
+  const _DayCell({
+    required this.day,
+    required this.inMonth,
+    required this.selected,
+    required this.today,
+    required this.compact,
+    required this.sessions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sunday = day.weekday == DateTime.sunday;
+        final roomy = !compact && constraints.maxWidth >= 78;
+        final numberColor = today
+            ? AppTokens.onPrimary
+            : !inMonth
+                ? AppTokens.otherMonth
+                : sunday
+                    ? AppTokens.primary
+                    : AppTokens.ink;
+        final visible = sessions.take(compact ? 1 : 2).toList();
+        final extra = sessions.length - visible.length;
+
+        return SizedBox(
+          width: constraints.maxWidth.isFinite ? constraints.maxWidth : null,
+          height: constraints.maxHeight.isFinite ? constraints.maxHeight : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: selected ? AppTokens.primary : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(2, 1, 2, 2),
+              clipBehavior: Clip.hardEdge,
+              child: Column(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: today
+                        ? const BoxDecoration(
+                            color: AppTokens.ink,
+                            shape: BoxShape.circle,
+                          )
+                        : null,
+                    child: Text(
+                      '${day.day}',
+                      style: TextStyle(
+                        color: numberColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                  for (final session in visible)
+                    _SessionChip(session: session, roomy: roomy),
+                  if (extra > 0)
+                    Text(
+                      '+$extra',
+                      style: const TextStyle(
+                        color: AppTokens.ink2,
+                        fontSize: AppTokens.chipTime,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SessionChip extends StatelessWidget {
+  final SessionModel session;
+  final bool roomy;
+
+  const _SessionChip({required this.session, required this.roomy});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = roomy
+        ? '${session.startTime}–${session.endTime}'
+        : session.startTime;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 1),
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      decoration: BoxDecoration(
+        color: session.clubColor,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: AppTokens.onClubColor(session.clubColor),
+          fontSize: AppTokens.chipTime,
+          fontWeight: FontWeight.w700,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
+}
+
+class _ClubLegend extends StatelessWidget {
+  final List<({String name, Color color})> clubs;
+
+  const _ClubLegend({required this.clubs});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 6,
+        children: [
+          for (final club in clubs)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: club.color,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  club.name,
+                  style: const TextStyle(
+                    color: AppTokens.ink2,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GuestLoginBanner extends StatelessWidget {
+  const _GuestLoginBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      child: Material(
+        color: AppTokens.redSoft,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Đăng nhập để xem lịch nhóm và đăng ký vào CLB',
+                  style: TextStyle(
+                    color: AppTokens.noteInk,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => context.push('/login'),
+                child: const Text('Đăng nhập'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WideSidePanel extends StatelessWidget {
+  final DateTime selectedDay;
+  final List<SessionModel> sessions;
+  final List<SessionModel> upcoming;
+  final String? latestTitle;
+  final DateTime? latestDate;
+
+  const _WideSidePanel({
+    required this.selectedDay,
+    required this.sessions,
+    required this.upcoming,
+    required this.latestTitle,
+    required this.latestDate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(8, 16, 20, 24),
+      children: [
+        _SectionLabel(_weekdayDateLabel(selectedDay)),
+        if (sessions.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: Text(
+              'Không có buổi tập ngày này',
+              style: TextStyle(color: AppTokens.ink2, fontSize: 14),
+            ),
+          )
+        else
+          for (final session in sessions) SessionAgendaCard(session: session),
+        const _SectionLabel('Sắp tới'),
+        if (upcoming.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: Text(
+              'Chưa có buổi tập sắp tới',
+              style: TextStyle(color: AppTokens.ink2, fontSize: 14),
+            ),
+          )
+        else
+          for (final session in upcoming)
+            SessionAgendaCard(
+              session: session,
+              subtitleDate: session.date,
+            ),
+        if (latestTitle != null) ...[
+          const _SectionLabel('Thông báo mới nhất'),
+          Material(
+            color: AppTokens.card,
+            borderRadius: BorderRadius.circular(AppTokens.radiusCardLg),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppTokens.radiusCardLg),
+              onTap: () => context.go('/announcements'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      latestTitle!,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppTokens.ink,
+                      ),
+                    ),
+                    if (latestDate != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Thông báo · ${DateFormat('dd/MM/yyyy').format(latestDate!)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTokens.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DayAgenda extends StatelessWidget {
+  final DateTime selectedDay;
+  final List<SessionModel> sessions;
+  final List<SessionModel> upcoming;
+
+  const _DayAgenda({
+    required this.selectedDay,
+    required this.sessions,
+    required this.upcoming,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (sessions.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+        children: [
+          const _SectionLabel('Sắp tới'),
+          if (upcoming.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'Chưa có buổi tập sắp tới',
+                style: TextStyle(color: AppTokens.ink2, fontSize: 14),
+              ),
+            )
+          else
+            for (final session in upcoming)
+              SessionAgendaCard(
+                session: session,
+                subtitleDate: session.date,
+              ),
+        ],
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      children: [
+        _SectionLabel(_weekdayDateLabel(selectedDay)),
+        for (final session in sessions) SessionAgendaCard(session: session),
+      ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppTokens.ink2,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+class SessionAgendaCard extends StatelessWidget {
+  final SessionModel session;
+  final DateTime? subtitleDate;
+
+  const SessionAgendaCard({
+    super.key,
+    required this.session,
+    this.subtitleDate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final location = session.location.trim();
+    final dateBit = subtitleDate == null
+        ? location
+        : [
+            DateFormat('E dd/MM', 'vi_VN').format(subtitleDate!),
+            if (location.isNotEmpty) location,
+          ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: AppTokens.card,
+        borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+          onTap: () => showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            ),
+            builder: (_) => SessionDetailSheet(session: session),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 4,
+                  margin: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: session.clubColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 56,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                session.startTime,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                  color: AppTokens.ink,
+                                ),
+                              ),
+                              Text(
+                                '→ ${session.endTime}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 12,
+                                  color: AppTokens.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                session.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  color: AppTokens.ink,
+                                ),
+                              ),
+                              if (dateBit.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  dateBit,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppTokens.ink2,
+                                  ),
+                                ),
+                              ],
+                              if (session.clubName.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTokens.redSoft,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    session.clubName,
+                                    style: const TextStyle(
+                                      color: AppTokens.primary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ClubStatusBanner extends StatelessWidget {
   final MyClubMembership membership;
   const _ClubStatusBanner({required this.membership});
@@ -226,9 +910,9 @@ class _ClubStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pending = membership.isPending;
-    final color = pending ? Colors.orange.shade800 : Colors.blue.shade800;
+    final color = pending ? AppTokens.warning : AppTokens.ink2;
     return Material(
-      color: pending ? Colors.orange.shade50 : Colors.blue.shade50,
+      color: pending ? AppTokens.warningSoft : AppTokens.redSoft,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
@@ -255,392 +939,6 @@ class _ClubStatusBanner extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _SessionTile extends StatelessWidget {
-  final SessionModel session;
-
-  const _SessionTile({required this.session});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          builder: (_) => SessionDetailSheet(session: session),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (session.clubName.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: session.clubColor,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        session.clubName.toUpperCase(),
-                        style: TextStyle(
-                          color: session.clubTextColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  const Spacer(),
-                  Text(
-                    '${session.startTime} – ${session.endTime}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                session.title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                ),
-              ),
-              if (session.location.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(session.location),
-              ],
-              if (session.notes.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                LinkedNotes(
-                  text: session.notes,
-                  style: TextStyle(color: Colors.grey.shade700),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-const _saturday = Color(0xFF1565C0);
-const _sunday = Color(0xFFE53935);
-const _ink = Color(0xFF263238);
-
-class _PosterHeader extends StatelessWidget {
-  final DateTime month;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-
-  const _PosterHeader({
-    required this.month,
-    required this.onPrevious,
-    required this.onNext,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = month.month == 7 || month.month == 9;
-    final ink = dark ? Colors.white : const Color(0xFF1A5FA8);
-    final number = dark ? Colors.white : const Color(0xFF1E6FBF);
-    final chevron = dark ? Colors.white : _saturday;
-    return SizedBox(
-      height: 78,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          MonthHeaderArt(month: month.month),
-          Row(
-            children: [
-              IconButton(
-                onPressed: onPrevious,
-                icon: Icon(Icons.chevron_left, color: chevron),
-              ),
-              Text(
-                '${month.month}',
-                style: TextStyle(
-                  color: number,
-                  fontSize: 40,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '${month.year}',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: onNext,
-                icon: Icon(Icons.chevron_right, color: chevron),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WeekdayLabel extends StatelessWidget {
-  final DateTime day;
-
-  const _WeekdayLabel({required this.day});
-
-  @override
-  Widget build(BuildContext context) {
-    const names = [
-      'Thứ Hai',
-      'Thứ Ba',
-      'Thứ Tư',
-      'Thứ Năm',
-      'Thứ Sáu',
-      'Thứ Bảy',
-      'Chủ Nhật',
-    ];
-    final saturday = day.weekday == DateTime.saturday;
-    final sunday = day.weekday == DateTime.sunday;
-    final bg = sunday
-        ? _sunday
-        : saturday
-            ? _saturday
-            : const Color(0xFFF7FBFF);
-    final fg = saturday || sunday ? Colors.white : const Color(0xFF546E7A);
-    return ColoredBox(
-      color: bg,
-      child: Center(
-        child: Text(
-          names[day.weekday - 1],
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          style: TextStyle(
-            color: fg,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            height: 1.05,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PosterDayCell extends StatelessWidget {
-  final DateTime day;
-  final bool inMonth;
-  final bool selected;
-  final List<SessionModel> sessions;
-
-  const _PosterDayCell({
-    required this.day,
-    required this.inMonth,
-    required this.selected,
-    required this.sessions,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final saturday = day.weekday == DateTime.saturday;
-        final sunday = day.weekday == DateTime.sunday;
-        final christmas = inMonth && day.month == 12 && day.day == 24;
-        // Ngày lễ tháng khác chỉ là ô thường, không tô màu và không ghi tên.
-        final japanese = inMonth ? japaneseHolidayOn(day) : null;
-        final vietnamese = inMonth ? vietnameseHolidayOn(day) : null;
-        // Ô rộng đủ chỗ cho tên CLB và giờ. Ô điện thoại chỉ hiện giờ.
-        final roomy = constraints.maxWidth >= 88;
-        const gold = Color(0xFFF9A825);
-        final numberColor = japanese != null
-            ? _sunday
-            : vietnamese != null
-                ? gold
-                : !inMonth
-                    ? const Color(0xFFB0B8C4)
-                    : sunday
-                        ? _sunday
-                        : saturday
-                            ? _saturday
-                            : _ink;
-        final bg = japanese != null
-            ? const Color(0xFFFFEBEE)
-            : vietnamese != null
-                ? const Color(0xFFFFF8E1)
-                : sunday
-                    ? const Color(0xFFFFF4F4)
-                    : saturday
-                        ? const Color(0xFFF4F9FF)
-                        : Colors.white;
-
-        return SizedBox.expand(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: selected ? const Color(0xFFD6E8FA) : bg,
-              border: selected
-                  ? Border.all(color: const Color(0xFF1E6FBF), width: 2)
-                  : null,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(2, 3, 2, 2),
-                child: ClipRect(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      '${day.day}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: numberColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                      ),
-                    ),
-                    if (christmas)
-                      const Text(
-                        'Christmas',
-                        maxLines: 1,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Color(0xFF2E7D32),
-                          fontSize: 8,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    if (japanese != null)
-                      Text(
-                        japanese,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'NotoSansJP',
-                          color: _sunday,
-                          fontSize: 8,
-                          fontWeight: FontWeight.w700,
-                          height: 1.05,
-                        ),
-                      ),
-                    if (vietnamese != null)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.only(top: 1, right: 1),
-                            child: Icon(Icons.star, size: 8, color: _sunday),
-                          ),
-                          Flexible(
-                            child: Text(
-                              vietnamese,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: gold,
-                                fontSize: 8,
-                                fontWeight: FontWeight.w800,
-                                height: 1.05,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ...sessions
-                        .take(japanese != null || vietnamese != null ? 1 : 2)
-                        .map(
-                          (session) => _SessionChip(
-                            session: session,
-                            roomy: roomy,
-                          ),
-                        ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _SessionChip extends StatelessWidget {
-  final SessionModel session;
-  final bool roomy;
-
-  const _SessionChip({required this.session, required this.roomy});
-
-  @override
-  Widget build(BuildContext context) {
-    final place = session.location.trim();
-    final time = '${session.startTime}–${session.endTime}';
-    final style = TextStyle(
-      color: session.clubTextColor,
-      fontSize: roomy ? 9 : 8,
-      fontWeight: FontWeight.bold,
-      height: 1.05,
-    );
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-      decoration: BoxDecoration(
-        color: session.clubColor,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: roomy
-          ? Column(
-              children: [
-                if (place.isNotEmpty)
-                  Text(
-                    place,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: style,
-                  ),
-                Text(
-                  time,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: style,
-                ),
-              ],
-            )
-          : FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                time,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                style: style,
-              ),
-            ),
     );
   }
 }

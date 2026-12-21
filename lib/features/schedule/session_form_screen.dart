@@ -5,23 +5,11 @@ import 'package:intl/intl.dart';
 
 import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
-import '../clubs/coach_access.dart';
+import '../clubs/club_model.dart';
+import '../clubs/club_provider.dart';
 import '../groups/group_provider.dart';
 import 'schedule_provider.dart';
 import 'session_model.dart';
-
-const _kPresetColors = [
-  Color(0xFFE53935), // đỏ
-  Color(0xFFFF6D00), // cam
-  Color(0xFFFFD600), // vàng
-  Color(0xFF43A047), // xanh lá
-  Color(0xFF00ACC1), // teal
-  Color(0xFF1E88E5), // xanh dương
-  Color(0xFF5E35B1), // tím
-  Color(0xFFD81B60), // hồng
-  Color(0xFF6D4C41), // nâu
-  Color(0xFF546E7A), // xám xanh
-];
 
 class SessionFormScreen extends ConsumerStatefulWidget {
   final SessionModel? session;
@@ -44,14 +32,14 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
   late TextEditingController _titleCtrl;
   late TextEditingController _locationCtrl;
   late TextEditingController _notesCtrl;
-  late TextEditingController _clubNameCtrl;
   late DateTime _selectedDate;
   TimeOfDay _startTime = const TimeOfDay(hour: 7, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 9, minute: 0);
-  Color _selectedColor = _kPresetColors[0];
+  String? _selectedClubId;
   bool _sendToAll = true;
   Set<String> _selectedGroupIds = {};
   bool _isLoading = false;
+  bool _didInitClub = false;
 
   bool get _isEditing => widget.session != null && !widget.copying;
 
@@ -62,15 +50,16 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
     _titleCtrl = TextEditingController(text: s?.title ?? '');
     _locationCtrl = TextEditingController(text: s?.location ?? '');
     _notesCtrl = TextEditingController(text: s?.notes ?? '');
-    _clubNameCtrl = TextEditingController(text: s?.clubName ?? '')
-      ..addListener(() => setState(() {}));
     _selectedDate = s?.date ?? widget.initialDate ?? DateTime.now();
     if (s != null) {
       _startTime = _parseTime(s.startTime);
       _endTime = _parseTime(s.endTime);
-      _selectedColor = s.clubColor;
       _sendToAll = s.groupIds.contains('all');
       _selectedGroupIds = s.groupIds.toSet()..remove('all');
+      final clubId = s.clubId;
+      if (clubId != null && clubId.isNotEmpty) {
+        _selectedClubId = clubId;
+      }
     }
   }
 
@@ -79,7 +68,6 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
     _titleCtrl.dispose();
     _locationCtrl.dispose();
     _notesCtrl.dispose();
-    _clubNameCtrl.dispose();
     super.dispose();
   }
 
@@ -117,6 +105,52 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
     }
   }
 
+  List<ClubModel> _availableClubs({
+    required bool isAdmin,
+    required bool isCoach,
+  }) {
+    if (isAdmin) {
+      return ref.read(clubsStreamProvider).valueOrNull ?? const <ClubModel>[];
+    }
+    if (isCoach) {
+      return ref.read(coachClubsProvider);
+    }
+    return const [];
+  }
+
+  ClubModel? _clubById(List<ClubModel> clubs, String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final club in clubs) {
+      if (club.id == id) return club;
+    }
+    return null;
+  }
+
+  String? _effectiveClubId({
+    required bool isCoach,
+    required List<ClubModel> clubs,
+  }) {
+    if (isCoach && clubs.length == 1) return clubs.first.id;
+    if (_selectedClubId != null &&
+        _clubById(clubs, _selectedClubId) != null) {
+      return _selectedClubId;
+    }
+    return null;
+  }
+
+  void _ensureClubSelection({
+    required List<ClubModel> clubs,
+  }) {
+    if (clubs.isEmpty || _didInitClub) return;
+    _didInitClub = true;
+    if (_selectedClubId != null &&
+        _clubById(clubs, _selectedClubId) == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _selectedClubId = null);
+      });
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
@@ -128,21 +162,25 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
       final groupIds =
           _sendToAll ? ['all'] : _selectedGroupIds.toList();
 
-      final coachClubId = ref.read(currentUserClubIdProvider);
-      final coachRegionId = ref.read(currentUserRegionIdProvider);
       final isCoach = ref.read(isCoachProvider);
       final isAdmin = ref.read(isAdminProvider);
+      final clubs = _availableClubs(isAdmin: isAdmin, isCoach: isCoach);
+      final selectedClub = _clubById(
+        clubs,
+        _effectiveClubId(isCoach: isCoach, clubs: clubs),
+      );
+      if (selectedClub == null) {
+        throw StateError('Vui lòng chọn câu lạc bộ');
+      }
 
-      if (isCoach &&
-          _isEditing &&
-          !coachCanManageClubId(
-            isAdmin: isAdmin,
-            isCoach: isCoach,
-            selectedClubId: coachClubId,
-            resourceClubId: widget.session!.clubId,
-          ) &&
-          widget.session!.clubId != null) {
-        throw StateError('Không có quyền sửa buổi tập của CLB khác');
+      if (isCoach && _isEditing) {
+        final resourceClubId = widget.session!.clubId;
+        final canEdit = resourceClubId == null ||
+            resourceClubId.isEmpty ||
+            clubs.any((club) => club.id == resourceClubId);
+        if (!canEdit) {
+          throw StateError('Không có quyền sửa buổi tập của CLB khác');
+        }
       }
 
       if (_isEditing) {
@@ -153,11 +191,11 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
           endTime: _formatTime(_endTime),
           location: _locationCtrl.text.trim(),
           notes: _notesCtrl.text.trim(),
-          clubName: _clubNameCtrl.text.trim(),
-          clubColorValue: _selectedColor.toARGB32(),
+          clubName: selectedClub.name,
+          clubColorValue: selectedClub.color.toARGB32(),
           groupIds: groupIds,
-          clubId: coachClubId ?? widget.session!.clubId,
-          regionId: coachRegionId ?? widget.session!.regionId,
+          clubId: selectedClub.id,
+          regionId: selectedClub.regionId,
         );
         await repo.updateSession(updated);
       } else {
@@ -169,19 +207,11 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
           endTime: _formatTime(_endTime),
           location: _locationCtrl.text.trim(),
           notes: _notesCtrl.text.trim(),
-          clubName: _clubNameCtrl.text.trim(),
-          clubColorValue: _selectedColor.toARGB32(),
+          clubName: selectedClub.name,
+          clubColorValue: selectedClub.color.toARGB32(),
           groupIds: groupIds,
-          clubId: isCoach
-              ? coachClubId
-              : (widget.copying
-                  ? widget.session?.clubId ?? coachClubId
-                  : coachClubId),
-          regionId: isCoach
-              ? coachRegionId
-              : (widget.copying
-                  ? widget.session?.regionId ?? coachRegionId
-                  : coachRegionId),
+          clubId: selectedClub.id,
+          regionId: selectedClub.regionId,
           createdAt: now,
           updatedAt: now,
         );
@@ -202,19 +232,16 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
   @override
   Widget build(BuildContext context) {
     final isCoach = ref.watch(isCoachProvider);
-    final coachClubId = ref.watch(currentUserClubIdProvider);
-    final coachClubName = ref.watch(currentUserClubNameProvider);
+    final isAdmin = ref.watch(isAdminProvider);
+    final clubsAsync = ref.watch(clubsStreamProvider);
+    final coachClubs = ref.watch(coachClubsProvider);
+    final clubs = isAdmin
+        ? (clubsAsync.valueOrNull ?? const <ClubModel>[])
+        : (isCoach ? coachClubs : const <ClubModel>[]);
+    final lockClub = isCoach && clubs.length == 1;
+    _ensureClubSelection(clubs: clubs);
 
-    // Pre-fill club name for coach when creating a new session
-    if (isCoach &&
-        !_isEditing &&
-        coachClubName != null &&
-        coachClubName.isNotEmpty &&
-        _clubNameCtrl.text != coachClubName) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _clubNameCtrl.text = coachClubName);
-      });
-    }
+    final dropdownClubId = _effectiveClubId(isCoach: isCoach, clubs: clubs);
 
     return Scaffold(
       appBar: AppBar(
@@ -308,85 +335,58 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
               maxLines: 3,
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _clubNameCtrl,
-              readOnly: isCoach,
-              decoration: InputDecoration(
-                labelText: 'Tên CLB *',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.groups),
-                suffixIcon: isCoach
+            if (isAdmin && clubsAsync.isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (isAdmin && clubsAsync.hasError)
+              StreamErrorView(error: clubsAsync.error!)
+            else
+              DropdownButtonFormField<String>(
+                key: const ValueKey('session-club-dropdown'),
+                initialValue: dropdownClubId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Câu lạc bộ *',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.groups),
+                ),
+                icon: lockClub
                     ? const Icon(Icons.lock_outline, size: 18)
                     : null,
-              ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Vui lòng nhập tên CLB' : null,
-            ),
-            const SizedBox(height: 16),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Màu CLB',
-                border: OutlineInputBorder(),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _kPresetColors.map((color) {
-                      final isSelected = _selectedColor.toARGB32() == color.toARGB32();
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedColor = color),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: isSelected
-                                ? Border.all(color: Colors.black, width: 3)
-                                : null,
-                            boxShadow: isSelected
-                                ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 6)]
-                                : null,
-                          ),
-                          child: isSelected
-                              ? Icon(Icons.check,
-                                  size: 18,
-                                  color: color.computeLuminance() > 0.4
-                                      ? Colors.black
-                                      : Colors.white)
-                              : null,
+                items: clubs
+                    .map(
+                      (club) => DropdownMenuItem<String>(
+                        value: club.id,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: club.color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                club.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 8),
-                  // Preview chip
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _selectedColor,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      _clubNameCtrl.text.isEmpty ? 'Tên CLB' : _clubNameCtrl.text,
-                      style: TextStyle(
-                        color: _selectedColor.computeLuminance() > 0.4
-                            ? Colors.black87
-                            : Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
+                    )
+                    .toList(),
+                onChanged: lockClub
+                    ? null
+                    : (id) => setState(() => _selectedClubId = id),
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Vui lòng chọn câu lạc bộ' : null,
               ),
-            ),
             const SizedBox(height: 16),
             SwitchListTile(
               title: const Text('Hiện cho tất cả nhóm'),
@@ -405,7 +405,9 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
                 error: (e, _) => StreamErrorView(error: e),
                 data: (groups) {
                   final visibleGroups = isCoach
-                      ? groups.where((g) => g.clubId == coachClubId).toList()
+                      ? groups
+                          .where((g) => g.clubId == dropdownClubId)
+                          .toList()
                       : groups;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

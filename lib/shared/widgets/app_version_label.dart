@@ -44,17 +44,17 @@ class _AppVersionLabelState extends State<AppVersionLabel> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Text(
-          _version,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: widget.color ?? colorScheme.onSurfaceVariant,
-                fontSize: widget.fontSize,
-              ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+      child: Text(
+        _version,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: widget.color ?? colorScheme.onSurfaceVariant,
+              fontSize: widget.fontSize,
+            ),
       ),
     );
   }

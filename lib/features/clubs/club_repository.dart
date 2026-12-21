@@ -40,6 +40,7 @@ class ClubRepository {
     required String name,
     required String regionId,
     required String regionName,
+    int? colorValue,
   }) async {
     final club = ClubModel(
       id: '',
@@ -48,10 +49,21 @@ class ClubRepository {
       regionName: regionName,
       coaches: const [],
       coachEmails: const [],
+      colorValue: colorValue,
       createdAt: DateTime.now(),
     );
     final doc = await _collection.add(club.toFirestore()).timeout(kClubWriteTimeout);
     return doc.id;
+  }
+
+  Future<void> updateClubColor({
+    required String clubId,
+    required int colorValue,
+  }) async {
+    await _collection
+        .doc(clubId)
+        .update({'colorValue': colorValue}).timeout(kClubWriteTimeout);
+    await _propagateClubColor(clubId: clubId, colorValue: colorValue);
   }
 
   Future<void> updateClubInfo({
@@ -155,6 +167,27 @@ class ClubRepository {
       }
       tx.update(ref, payload);
     }).timeout(kClubWriteTimeout);
+  }
+
+  Future<void> _propagateClubColor({
+    required String clubId,
+    required int colorValue,
+  }) async {
+    final sessions = await _db
+        .collection('sessions')
+        .where('clubId', isEqualTo: clubId)
+        .get();
+    final refs = sessions.docs.map((d) => d.reference).toList();
+    for (var i = 0; i < refs.length; i += kFirestoreBatchLimit) {
+      final end = (i + kFirestoreBatchLimit < refs.length)
+          ? i + kFirestoreBatchLimit
+          : refs.length;
+      final batch = _db.batch();
+      for (final ref in refs.sublist(i, end)) {
+        batch.update(ref, {'clubColorValue': colorValue});
+      }
+      await batch.commit();
+    }
   }
 
   Future<void> _propagateClubIdentity({

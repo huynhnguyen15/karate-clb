@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/theme/app_tokens.dart';
 import 'open_library.dart';
 
 final _urlPattern = RegExp(r'https?:\/\/[^\s]+', caseSensitive: false);
@@ -53,7 +54,7 @@ class _LinkedNotesState extends State<LinkedNotes> {
         TextSpan(
           text: url,
           style: style.copyWith(
-            color: const Color(0xFF1565C0),
+            color: AppTokens.primary,
             decoration: TextDecoration.underline,
           ),
           recognizer: recognizer,

@@ -15,7 +15,7 @@
 
 | Thành phần | Thư viện / Phiên bản |
 |---|---|
-| UI | Flutter + Material Design 3 |
+| UI | Flutter + Material Design 3 + google_fonts (Be Vietnam Pro) |
 | State management | flutter_riverpod 2.5.0 |
 | Navigation | go_router 14.0.0 |
 | Database | cloud_firestore 5.0.0 |
@@ -35,7 +35,8 @@
 lib/
 ├── core/
 │   ├── router/app_router.dart       # GoRouter — toàn bộ routing tập trung đây
-│   └── theme/app_theme.dart         # Material 3 theme
+│   ├── theme/app_tokens.dart        # Token màu, chữ, khoảng cách KAVIJA
+│   └── theme/app_theme.dart         # Material 3 theme từ token
 ├── features/
 │   ├── auth/                        # Login, Google Sign-In, onboarding, profile, RBAC providers
 │   ├── schedule/                    # Lịch tập (calendar, session CRUD)
@@ -273,19 +274,41 @@ List query phải tự thoả rules (Firestore không lọc hộ). Admin: `club-
 ### Theme gốc
 
 ```dart
-// lib/core/theme/app_theme.dart
+// lib/core/theme/app_tokens.dart + lib/core/theme/app_theme.dart
 ThemeData(
   useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),  // Blue 700
-  inputDecorationTheme: const InputDecorationTheme(filled: true),
+  colorScheme: ColorScheme( // khai báo rõ, không dùng fromSeed
+    primary: AppTokens.primary,       // #C8102E
+    onPrimary: AppTokens.onPrimary,   // #FFFFFF
+    surface: AppTokens.paper,         // #FAF7F2
+    onSurface: AppTokens.ink,         // #1C1917
+    // ...
+  ),
 )
 ```
 
-Tất cả màu sắc, typography, shape đều kế thừa từ Material 3 với seed color `#1565C0`.
+Màu, chữ, khoảng cách lấy từ `AppTokens`. Font **Be Vietnam Pro** qua `google_fonts`. Không rải hex trong màn hình.
 
 ---
 
 ### Màu sắc
+
+#### Token KAVIJA
+
+| Token | Hex | Dùng |
+|---|---|---|
+| `primary` | `#C8102E` | Nút chính, ngày CN, tab đang chọn, điểm nhấn |
+| `onPrimary` | `#FFFFFF` | Chữ trên nền đỏ |
+| `ink` | `#1C1917` | Chữ chính, hôm nay, đầu menu |
+| `ink2` | `#57534E` | Chữ phụ |
+| `muted` | `#A8A29E` | Chữ mờ, tab chưa chọn |
+| `paper` | `#FAF7F2` | Nền màn, AppBar |
+| `card` | `#FFFFFF` | Thẻ, ô nhập, tab bar |
+| `line` | `#E7E2DA` | Viền |
+| `redSoft` | `#FBE9EC` | Tag, lưu ý |
+| `warning` | `#B45309` | Cảnh báo, visa sắp hết |
+
+#### Bảng màu 10 màu (Club / Group)
 
 #### Bảng màu 10 màu (Club / Group)
 
@@ -316,13 +339,13 @@ color.computeLuminance() > 0.4 ? Colors.black : Colors.white
 
 | Trạng thái | Màu |
 |---|---|
-| Xóa / Nguy hiểm | `Colors.red[400]` hoặc `Colors.red` |
+| Xóa / Nguy hiểm | `AppTokens.danger` (`#C8102E`) |
 | Đã thanh toán | `Colors.green.shade400` / `.shade700` |
-| Cảnh báo / Visa sắp hết | `Colors.orange.shade700` |
-| Visa hết hạn | `Colors.red` |
-| Thông tin | `Colors.blue` |
-| Tag "Tất cả" | `Colors.blue` |
-| Tag "Nhóm" | `Colors.orange` |
+| Cảnh báo / Visa sắp hết | `AppTokens.warning` (`#B45309`) |
+| Visa hết hạn | `AppTokens.primary` |
+| Thông tin | `AppTokens.ink2` |
+| Tag "Tất cả" | `AppTokens.primary` trên `AppTokens.redSoft` |
+| Tag "Nhóm" | `AppTokens.primary` trên `AppTokens.redSoft` |
 
 #### Màu nền badge / tag (pattern)
 
@@ -342,53 +365,47 @@ Container(
 
 | Feature | Element | Màu |
 |---|---|---|
-| Schedule | Session chip | `clubColor` (dynamic) |
-| Schedule | Calendar today | `colorScheme.primary` + alpha 0.4 |
+| Schedule | Session chip | `clubColor` (dynamic), chữ theo luminance |
+| Schedule | Calendar today | nền `AppTokens.ink`, chữ trắng |
+| Schedule | Ngày đang chọn | viền `AppTokens.primary` |
+| Schedule | Chủ nhật | số `AppTokens.primary` |
 | Fund | Paid cell | `Colors.green.shade400` bg |
 | Fund | Unpaid row | `Colors.yellow.shade50` bg, text `Colors.orange.shade800` |
 | Fund | Header | `colorScheme.primaryContainer` |
 | Registration | Avatar | `colorScheme.primaryContainer` bg |
-| Drawer | Header | nền `#FFFFFF`, nút đóng `#767676`, vạch dưới `0xFF1565C0` 4px |
-| Drawer | Selected item | không tô nền, không đổi màu hay độ đậm; giữ Semantics selected |
-| Admin | Delete action | `Colors.red[400]` |
+| Drawer | Header | nền `AppTokens.ink`, vòng tròn `AppTokens.primary` góc phải |
+| Drawer | Selected item | chữ `AppTokens.primary`, ô icon nền đỏ |
+| AppBar | Nền / chữ / vạch | `paper` / `ink` / vạch mực 1px |
+| Tab dưới | Mục đang chọn | `AppTokens.primary` |
+| Admin | Delete action | `AppTokens.danger` |
 
 ---
 
 ### Typography
 
-Dùng `Theme.of(context).textTheme.*` — không hardcode font size ngoại trừ các trường hợp ghi rõ dưới đây.
+Font: **Be Vietnam Pro** (`GoogleFonts.beVietnamProTextTheme`). Dùng `Theme.of(context).textTheme.*`.
 
-| Style | Dùng ở đâu |
-|---|---|
-| `.headlineSmall` | Tiêu đề trang (Login, Register hero) |
-| `.titleLarge` | Tiêu đề dialog / drawer header |
-| `.titleMedium` | Date header, section header chính |
-| `.titleSmall` | Section divider label (bold + primary color) |
-| `.labelLarge` | Label form field, nhãn chọn nhóm |
-| `.bodyMedium` | Nội dung card, mô tả |
-| `.bodySmall` | Text phụ, count, helper |
-| `.labelSmall` | Section label trong drawer ("Quản trị") |
-
-**Các biến thể `.copyWith()` thường dùng:**
-
-```dart
-.headlineSmall?.copyWith(fontWeight: FontWeight.bold)
-.titleSmall?.copyWith(color: colorScheme.primary, fontWeight: FontWeight.bold)
-.bodyMedium?.copyWith(color: Colors.grey.shade600)
-.bodySmall?.copyWith(color: Colors.white70)
-```
+| Cấp | Size / weight | Dùng ở đâu |
+|---|---|---|
+| Tiêu đề màn | 20 / 800 | AppBar, `.titleLarge` |
+| Tiêu đề thẻ | 15–16 / 700 | `.titleSmall` / `.titleMedium` |
+| Nội dung | 14–15 / 400–500 | `.bodyMedium` / `.bodyLarge` |
+| Phụ | 12–13 | `.bodySmall` / `.labelMedium` |
+| `.headlineSmall` | 24 / 800 | Hero đăng nhập |
+| `.labelSmall` | 11 / 700 in hoa | Nhóm mục drawer |
 
 **Hardcoded font size** (chỉ dùng ở các component đặc biệt):
 
 | Component | Size | Weight |
 |---|---|---|
-| Club badge trong session | 10 | bold |
-| Calendar event chip | 9, height: 1.2 | bold |
-| Announcement title | 15 | bold |
+| Club badge trong session | 11 | bold |
+| Calendar event chip | 10.5 | bold |
+| Announcement title | 15–16 | bold |
 | Badge/tag text | 11 | bold |
 | Fund table header | 12 | bold |
 | Fund table cell | 12 | regular |
 | Club name chip | 13 | bold |
+| Số tháng trên lịch | 34 | 800, màu primary |
 
 ---
 
@@ -427,11 +444,13 @@ Dùng `Theme.of(context).textTheme.*` — không hardcode font size ngoại tr�
 
 | Value | Dùng ở đâu |
 |---|---|
-| `circular(6)` | Badge, tag, club chip nhỏ |
-| `circular(8)` | Filter dropdown, switch tile, color picker preview |
-| `circular(12)` | Search bar |
+| `circular(6)` | Badge, tag, club chip nhỏ, ô giờ trên lịch |
+| `circular(8)` | Ô icon drawer, filter dropdown, switch tile |
+| `circular(12)` | Search bar, ngày hôm nay trên lịch |
+| `circular(14)` | Ô nhập, nút chính / phụ |
+| `circular(16)`–`18` | Thẻ, lịch tháng |
 | `vertical(top: Radius.circular(16))` | Modal bottom sheet |
-| `BoxShape.circle` | Color picker dots (36×36px) |
+| `BoxShape.circle` | Color picker dots (36×36px), nút ‹ › tháng |
 
 ---
 
@@ -484,7 +503,7 @@ TextFormField(
 )
 ```
 
-`filled: true` đã set global trong theme — không cần set lại.
+Ô nhập: nền trắng, viền 1.5 `AppTokens.line`, focus viền mực, bo 14, cao ~50. Nhãn luôn hiện (`floatingLabelBehavior.always`).
 
 **Tab navigation:** Mỗi `TextFormField` PHẢI có `textInputAction: TextInputAction.next` và `onFieldSubmitted: (_) => FocusScope.of(context).nextFocus()` để Tab/Enter chuyển sang field tiếp theo. Field cuối dùng `TextInputAction.done`.
 
@@ -522,7 +541,7 @@ Row(
 #### FilledButton chuẩn
 
 ```dart
-// Primary
+// Primary — đỏ, cao 52, bo 14, chữ 16/700 (theme)
 FilledButton(
   onPressed: _isLoading ? null : _submit,
   child: _isLoading
@@ -530,9 +549,15 @@ FilledButton(
     : const Text('Lưu'),
 )
 
+// Phụ
+OutlinedButton(
+  onPressed: _secondary,
+  child: const Text('Huỷ'),
+)
+
 // Delete
 FilledButton(
-  style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
+  style: FilledButton.styleFrom(backgroundColor: AppTokens.danger),
   child: const Text('Xóa'),
 )
 ```
@@ -658,12 +683,15 @@ CircleAvatar(
 
 ### Responsive
 
-- Login screen: `ConstrainedBox(constraints: BoxConstraints(maxWidth: 400))` — giới hạn 400px
+- Breakpoint rộng: `AppTokens.wideBreakpoint` = 900px
+- Dưới 900px: thanh tab dưới (Lịch / Thông báo / Tôi hoặc Đăng nhập); HLV/admin vẫn mở drawer bằng ☰
+- Từ 900px: drawer thành cột cố định bên trái, không tab dưới; màn Lịch chia 2 cột
+- Form đăng nhập / đăng ký / hồ sơ: `maxWidth: AppTokens.formMaxWidth` (480), căn giữa
 - Form screens: `ListView(padding: EdgeInsets.all(16))` + keyboard avoidance via `viewInsets.bottom`
 - Time picker row: 2 `Expanded` trong `Row` — chia đều
 - Filter row: 2 `Expanded` trong `Row` — chia đều
 - Fund table: fixed column widths (`name: 110`, `month: 44`, `total: 72`), horizontal scroll
-- Không có breakpoint mobile/tablet/desktop hardcode — dùng fluid layout + Material 3
+- Chạm tối thiểu 44×44; tương phản chữ ≥ 4.5:1
 
 ---
 

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/firestore_error.dart';
-import '../../shared/widgets/app_drawer.dart';
 import '../auth/account_profile_form.dart';
 import '../auth/auth_provider.dart';
 import 'club_join_request.dart';
@@ -90,7 +89,6 @@ class _ClubJoinScreenState extends ConsumerState<ClubJoinScreen> {
       final pending = membership.isPending;
       return Scaffold(
         appBar: AppBar(title: const Text('Đăng ký vào CLB')),
-        drawer: const AppDrawer(),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -124,7 +122,6 @@ class _ClubJoinScreenState extends ConsumerState<ClubJoinScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Đăng ký vào CLB')),
-      drawer: const AppDrawer(),
       body: Form(
         key: _formKey,
         child: ListView(

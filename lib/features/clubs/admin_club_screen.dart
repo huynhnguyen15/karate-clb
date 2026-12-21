@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_tokens.dart';
 import '../../shared/widgets/app_page_header.dart';
 import '../../shared/widgets/profile_edit.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import 'chiho_constants.dart';
+import 'club_colors.dart';
 import 'club_provider.dart';
 
 class AdminClubScreen extends ConsumerWidget {
@@ -30,7 +32,7 @@ class AdminClubScreen extends ConsumerWidget {
           saving: saving,
           error: error,
           onClearError: () => setError(null),
-          onSave: (name, chiho) => saveProfileSheet(
+          onSave: (name, chiho, color) => saveProfileSheet(
             context: context,
             sheetContext: sheetContext,
             setSaving: setSaving,
@@ -41,6 +43,7 @@ class AdminClubScreen extends ConsumerWidget {
                     name: name,
                     regionId: chiho['id']!,
                     regionName: chiho['name']!,
+                    colorValue: color.toARGB32(),
                   );
             },
           ),
@@ -99,6 +102,10 @@ class AdminClubScreen extends ConsumerWidget {
                                 itemBuilder: (context, i) {
                                   final club = clubs[i];
                                   return ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor: club.color,
+                                      radius: 14,
+                                    ),
                                     title: Text(
                                       club.name,
                                       style: const TextStyle(
@@ -139,7 +146,8 @@ class _CreateClubEditor extends StatefulWidget {
   final bool saving;
   final String? error;
   final VoidCallback onClearError;
-  final void Function(String name, Map<String, String> chiho) onSave;
+  final void Function(String name, Map<String, String> chiho, Color color)
+      onSave;
 
   const _CreateClubEditor({
     required this.formKey,
@@ -156,6 +164,7 @@ class _CreateClubEditor extends StatefulWidget {
 class _CreateClubEditorState extends State<_CreateClubEditor> {
   final _nameCtrl = TextEditingController();
   Map<String, String>? _chiho;
+  Color _color = AppTokens.primary;
 
   @override
   void initState() {
@@ -209,6 +218,22 @@ class _CreateClubEditorState extends State<_CreateClubEditor> {
             validator: (val) => val == null ? 'Bắt buộc' : null,
           ),
           const SizedBox(height: 16),
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Màu CLB',
+              border: OutlineInputBorder(),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: ClubColorPicker(
+                selected: _color,
+                onSelected: widget.saving
+                    ? null
+                    : (color) => setState(() => _color = color),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           ProfileSheetSaveError(message: widget.error),
           ProfileSheetActions(
             saving: widget.saving,
@@ -216,7 +241,7 @@ class _CreateClubEditorState extends State<_CreateClubEditor> {
             onSave: () {
               widget.onClearError();
               if (!widget.formKey.currentState!.validate()) return;
-              widget.onSave(_nameCtrl.text.trim(), _chiho!);
+              widget.onSave(_nameCtrl.text.trim(), _chiho!, _color);
             },
           ),
         ],

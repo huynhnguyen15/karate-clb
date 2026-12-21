@@ -1,4 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_tokens.dart';
 
 /// Email HLV: trim + lowercase. Rỗng nếu không dùng được.
 String normalizeCoachEmail(String? email) {
@@ -61,6 +64,8 @@ class ClubModel {
   final String coachUid;
   /// True khi document chưa có mảng `coaches` (CLB cũ).
   final bool usesLegacyCoachFields;
+  /// Màu CLB (ARGB). Null khi chưa đặt.
+  final int? colorValue;
   final DateTime createdAt;
 
   const ClubModel({
@@ -74,8 +79,12 @@ class ClubModel {
     this.coachName = '',
     this.coachUid = '',
     this.usesLegacyCoachFields = false,
+    this.colorValue,
     required this.createdAt,
   });
+
+  /// Màu hiển thị: [colorValue], hoặc đỏ hinomaru khi chưa đặt.
+  Color get color => Color(colorValue ?? AppTokens.primary.toARGB32());
 
   factory ClubModel.fromFirestore(DocumentSnapshot doc) {
     final raw = doc.data();
@@ -122,6 +131,7 @@ class ClubModel {
       coachName: legacyName,
       coachUid: legacyUid,
       usesLegacyCoachFields: !hasCoachesField,
+      colorValue: _asColorValue(data['colorValue']),
       createdAt: _asDate(data['createdAt']),
     );
   }
@@ -153,6 +163,7 @@ class ClubModel {
     String? regionName,
     List<ClubCoach>? coaches,
     bool? usesLegacyCoachFields,
+    int? colorValue,
   }) {
     final nextCoaches =
         coaches != null ? normalizeCoachList(coaches) : this.coaches;
@@ -167,6 +178,7 @@ class ClubModel {
       coachName: coachName,
       coachUid: coachUid,
       usesLegacyCoachFields: usesLegacyCoachFields ?? this.usesLegacyCoachFields,
+      colorValue: colorValue ?? this.colorValue,
       createdAt: createdAt,
     );
   }
@@ -178,6 +190,7 @@ class ClubModel {
         'regionName': regionName,
         'coaches': coaches.map((c) => c.toMap()).toList(),
         'coachEmails': coachEmails,
+        if (colorValue != null) 'colorValue': colorValue,
         'createdAt': Timestamp.fromDate(createdAt),
       };
 
@@ -198,6 +211,12 @@ DateTime _asDate(dynamic value) {
   if (value is Timestamp) return value.toDate();
   if (value is DateTime) return value;
   return DateTime.fromMillisecondsSinceEpoch(0);
+}
+
+int? _asColorValue(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return null;
 }
 
 List<ClubCoach> _parseCoaches(dynamic raw) {

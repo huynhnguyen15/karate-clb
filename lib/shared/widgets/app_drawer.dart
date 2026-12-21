@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_tokens.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/sign_out.dart';
 import '../../features/clubs/club_model.dart';
@@ -9,23 +11,16 @@ import '../../features/clubs/club_provider.dart';
 import '../open_library.dart';
 import 'app_page_header.dart';
 import 'app_version_label.dart';
-
-const kDrawerBackground = Color(0xFFFFFFFF);
-const kDrawerText = Color(0xFF333333);
-const kDrawerMuted = Color(0xFF767676);
-const kDrawerAccent = Color(0xFF1565C0);
-const kDrawerLibraryBorder = Color(0xFFD9D9D9);
-const kDrawerDivider = Color(0xFFDCDCDC);
-const kDrawerChevron = Color(0xFF9B9B9B);
-const kDrawerLogout = Color(0xFFB3261E);
-const kDrawerMaxWidth = 440.0;
+import 'club_logo.dart';
 
 class AppDrawer extends ConsumerWidget {
-  const AppDrawer({super.key});
+  final bool persistent;
+
+  const AppDrawer({super.key, this.persistent = false});
 
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
     final router = GoRouter.of(context);
-    Navigator.of(context).pop();
+    if (!persistent) Navigator.of(context).pop();
     await signOutAndShowLoggedOut(ref: ref, router: router);
   }
 
@@ -35,7 +30,7 @@ class AppDrawer extends ConsumerWidget {
     } else {
       context.go(route);
     }
-    Navigator.of(context).pop();
+    if (!persistent) Navigator.of(context).pop();
   }
 
   @override
@@ -55,9 +50,22 @@ class AppDrawer extends ConsumerWidget {
         isCoach ? ref.watch(coachClubsProvider) : const <ClubModel>[];
     final selectedClub =
         isCoach ? ref.watch(selectedCoachClubProvider) : null;
+    final clubName = _headerClubName(
+      isCoach: isCoach,
+      isMember: isMember,
+      selectedClub: selectedClub,
+      membership: membership,
+      profile: profile,
+    );
     final statusChip = _statusChipForMember(
       isMember: isMember,
       membership: membership,
+    );
+    final pendingCount = _pendingRegistrationCount(
+      ref,
+      isAdmin: isAdmin,
+      isCoach: isCoach,
+      coachClubId: selectedClub?.id,
     );
     final sections = _sectionsForRole(
       context: context,
@@ -71,58 +79,106 @@ class AppDrawer extends ConsumerWidget {
       membership: membership,
       currentRoute: currentRoute,
       roleReady: roleReady,
-      coachClubs: coachClubs,
-      selectedClub: selectedClub,
+      pendingCount: pendingCount,
     );
 
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final drawerWidth =
-        screenWidth < kDrawerMaxWidth ? screenWidth : kDrawerMaxWidth;
+    final drawerWidth = persistent
+        ? AppTokens.persistentDrawerWidth
+        : (screenWidth < AppTokens.drawerWidth
+            ? screenWidth
+            : AppTokens.drawerWidth);
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DrawerHeader(
+          clubName: clubName,
+          statusChip: statusChip,
+          showClose: !persistent,
+          coachClubs: coachClubs,
+          selectedClub: selectedClub,
+          onPickClub: coachClubs.length >= 2
+              ? () => _pickCoachClub(context, ref, coachClubs)
+              : null,
+          onClose: () => Navigator.of(context).pop(),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 8),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(14, 14, 14, 4),
+                child: _LibraryTile(),
+              ),
+              for (final section in sections) ...[
+                _SectionHeader(title: section.title),
+                for (final item in section.items) _MenuRow(item: item),
+              ],
+            ],
+          ),
+        ),
+        _DrawerFooter(
+          showLogout: !isGuest && profileLoaded,
+          onLogout: () => _logout(context, ref),
+        ),
+      ],
+    );
+
+    if (persistent) {
+      return Material(
+        color: AppTokens.paper,
+        child: SizedBox(
+          width: drawerWidth,
+          child: SafeArea(child: body),
+        ),
+      );
+    }
 
     return Drawer(
       width: drawerWidth,
-      backgroundColor: kDrawerBackground,
+      backgroundColor: AppTokens.paper,
       surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppPageHeader(
-              statusChip: statusChip,
-              closeTooltip: 'Đóng menu',
-              onClose: () => Navigator.of(context).pop(),
-              backgroundColor: kDrawerBackground,
-              closeIconColor: kDrawerMuted,
-              accentColor: kDrawerAccent,
-            ),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(12, 14, 12, 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: _LibraryTile(),
-                    ),
-                  ),
-                  for (var s = 0; s < sections.length; s++) ...[
-                    _SectionHeader(title: sections[s].title),
-                    for (final item in sections[s].items)
-                      _MenuRow(item: item),
-                  ],
-                ],
-              ),
-            ),
-            const AppVersionLabel(
-              color: kDrawerMuted,
-              fontSize: 12,
-            ),
-          ],
-        ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
       ),
+      child: SafeArea(child: body),
     );
+  }
+
+  int _pendingRegistrationCount(
+    WidgetRef ref, {
+    required bool isAdmin,
+    required bool isCoach,
+    required String? coachClubId,
+  }) {
+    if (isAdmin) {
+      final members =
+          ref.watch(allClubMembersStreamProvider).valueOrNull ?? const [];
+      return members.where((m) => m.status == 'pending').length;
+    }
+    if (isCoach) {
+      final clubId = coachClubId ?? '';
+      if (clubId.isEmpty) return 0;
+      final members =
+          ref.watch(clubMembersStreamProvider(clubId)).valueOrNull ?? const [];
+      return members.where((m) => m.status == 'pending').length;
+    }
+    return 0;
+  }
+
+  String? _headerClubName({
+    required bool isCoach,
+    required bool isMember,
+    required ClubModel? selectedClub,
+    required MyClubMembership membership,
+    required Map<String, dynamic>? profile,
+  }) {
+    if (isCoach) return selectedClub?.name;
+    if (isMember && membership.isActive) {
+      return membership.clubName ?? profile?['clubName'] as String?;
+    }
+    return profile?['clubName'] as String?;
   }
 
   Future<void> _pickCoachClub(
@@ -196,48 +252,27 @@ class AppDrawer extends ConsumerWidget {
     required MyClubMembership membership,
     required String currentRoute,
     required bool roleReady,
-    required List<ClubModel> coachClubs,
-    required ClubModel? selectedClub,
+    required int pendingCount,
   }) {
     if (!isGuest && (!profileLoaded || (hasProfile && !roleReady))) {
-      return [
-        _MenuSection(
-          title: 'Tài khoản',
-          items: [
-            _MenuItemData(
-              label: 'Đăng xuất',
-              isLogout: true,
-              onTap: () => _logout(context, ref),
-            ),
-          ],
-        ),
-      ];
+      return const [];
     }
 
     if (!isGuest && !hasProfile) {
-      return [
-        _MenuSection(
-          title: 'Tài khoản',
-          items: [
-            _MenuItemData(
-              label: 'Đăng xuất',
-              isLogout: true,
-              onTap: () => _logout(context, ref),
-            ),
-          ],
-        ),
-      ];
+      return const [];
     }
 
     final chung = _MenuSection(
-      title: 'Chung',
+      title: 'Câu lạc bộ',
       items: [
         _MenuItemData(
-          label: 'Lịch tập luyện',
+          icon: Icons.calendar_month_outlined,
+          label: 'Lịch tập',
           selected: currentRoute == '/' || currentRoute == '/guest/schedules',
           onTap: () => _go(context, '/'),
         ),
         _MenuItemData(
+          icon: Icons.notifications_outlined,
           label: 'Thông báo',
           selected: currentRoute == '/announcements',
           onTap: () => _go(context, '/announcements'),
@@ -252,6 +287,7 @@ class AppDrawer extends ConsumerWidget {
           title: 'Tài khoản',
           items: [
             _MenuItemData(
+              icon: Icons.login,
               label: 'Đăng nhập / Đăng ký',
               selected: currentRoute == '/login' || currentRoute == '/signup',
               onTap: () => _go(context, '/login', push: true),
@@ -265,54 +301,46 @@ class AppDrawer extends ConsumerWidget {
       title: 'Tài khoản',
       items: [
         _MenuItemData(
+          icon: Icons.person_outline,
           label: 'Thông tin cá nhân',
           selected: currentRoute == '/profile',
           onTap: () => _go(context, '/profile', push: true),
-        ),
-        _MenuItemData(
-          label: 'Đăng xuất',
-          isLogout: true,
-          onTap: () => _logout(context, ref),
         ),
       ],
     );
 
     if (isMember) {
       final clubItems = <_MenuItemData>[
+        ...chung.items,
         if (!membership.hasRecord)
           _MenuItemData(
+            icon: Icons.group_add_outlined,
             label: 'Đăng ký vào CLB',
             selected: currentRoute == '/club/join',
             onTap: () => _go(context, '/club/join', push: true),
           ),
         if (membership.isActive)
           _MenuItemData(
+            icon: Icons.groups_outlined,
             label: 'Nhóm của tôi',
             selected: currentRoute == '/groups/pick',
             onTap: () => _go(context, '/groups/pick', push: true),
           ),
       ];
       return [
-        chung,
-        if (clubItems.isNotEmpty)
-          _MenuSection(title: 'Câu lạc bộ', items: clubItems),
+        _MenuSection(title: 'Câu lạc bộ', items: clubItems),
         account,
       ];
     }
 
     if (isCoach) {
       return [
-        chung,
         _MenuSection(
           title: 'Câu lạc bộ',
           items: [
-            if (coachClubs.length >= 2)
-              _MenuItemData(
-                label:
-                    'CLB đang chọn: ${selectedClub?.name ?? coachClubs.first.name}',
-                onTap: () => _pickCoachClub(context, ref, coachClubs),
-              ),
+            ...chung.items,
             _MenuItemData(
+              icon: Icons.groups_outlined,
               label: 'Nhóm của tôi',
               selected: currentRoute == '/groups/pick',
               onTap: () => _go(context, '/groups/pick', push: true),
@@ -323,19 +351,23 @@ class AppDrawer extends ConsumerWidget {
           title: 'Quản lý',
           items: [
             _MenuItemData(
-              label: 'Quản lý nhóm',
-              selected: currentRoute == '/coach/groups',
-              onTap: () => _go(context, '/coach/groups', push: true),
+              icon: Icons.how_to_reg_outlined,
+              label: 'Duyệt đăng ký',
+              selected: currentRoute == '/coach/registrations',
+              badgeCount: pendingCount,
+              onTap: () => _go(context, '/coach/registrations', push: true),
             ),
             _MenuItemData(
-              label: 'Thành viên CLB',
+              icon: Icons.people_outline,
+              label: 'Thành viên',
               selected: currentRoute == '/coach/members',
               onTap: () => _go(context, '/coach/members', push: true),
             ),
             _MenuItemData(
-              label: 'Danh sách đăng ký',
-              selected: currentRoute == '/coach/registrations',
-              onTap: () => _go(context, '/coach/registrations', push: true),
+              icon: Icons.flag_outlined,
+              label: 'Nhóm tập',
+              selected: currentRoute == '/coach/groups',
+              onTap: () => _go(context, '/coach/groups', push: true),
             ),
           ],
         ),
@@ -343,18 +375,19 @@ class AppDrawer extends ConsumerWidget {
       ];
     }
 
-    // Admin
     return [
-      chung,
       _MenuSection(
         title: 'Câu lạc bộ',
         items: [
+          ...chung.items,
           _MenuItemData(
+            icon: Icons.person_add_alt_1_outlined,
             label: 'Đăng ký thành viên',
             selected: currentRoute == '/register',
             onTap: () => _go(context, '/register', push: true),
           ),
           _MenuItemData(
+            icon: Icons.groups_outlined,
             label: 'Nhóm của tôi',
             selected: currentRoute == '/groups/pick',
             onTap: () => _go(context, '/groups/pick', push: true),
@@ -365,23 +398,28 @@ class AppDrawer extends ConsumerWidget {
         title: 'Quản trị',
         items: [
           _MenuItemData(
+            icon: Icons.apartment_outlined,
             label: 'Quản lý CLB',
             selected: currentRoute == '/admin/clubs',
             onTap: () => _go(context, '/admin/clubs', push: true),
           ),
           _MenuItemData(
+            icon: Icons.flag_outlined,
             label: 'Quản lý nhóm',
             selected: currentRoute == '/admin/groups',
             onTap: () => _go(context, '/admin/groups', push: true),
           ),
           _MenuItemData(
+            icon: Icons.people_outline,
             label: 'Thành viên CLB',
             selected: currentRoute == '/admin/club-members',
             onTap: () => _go(context, '/admin/club-members', push: true),
           ),
           _MenuItemData(
-            label: 'Danh sách đăng ký',
+            icon: Icons.how_to_reg_outlined,
+            label: 'Duyệt đăng ký',
             selected: currentRoute == '/admin/registrations',
+            badgeCount: pendingCount,
             onTap: () => _go(context, '/admin/registrations', push: true),
           ),
         ],
@@ -398,24 +436,185 @@ class _MenuSection {
 }
 
 class _MenuItemData {
+  final IconData icon;
   final String label;
   final bool selected;
-  final bool isLogout;
+  final int badgeCount;
   final VoidCallback onTap;
 
   const _MenuItemData({
+    required this.icon,
     required this.label,
     required this.onTap,
     this.selected = false,
-    this.isLogout = false,
+    this.badgeCount = 0,
   });
+}
+
+class _DrawerHeader extends StatelessWidget {
+  final String? clubName;
+  final String? statusChip;
+  final bool showClose;
+  final List<ClubModel> coachClubs;
+  final ClubModel? selectedClub;
+  final VoidCallback? onPickClub;
+  final VoidCallback onClose;
+
+  const _DrawerHeader({
+    required this.clubName,
+    required this.statusChip,
+    required this.showClose,
+    required this.coachClubs,
+    required this.selectedClub,
+    required this.onPickClub,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = (clubName != null && clubName!.trim().isNotEmpty)
+        ? clubName!
+        : 'Karatedo Akabane';
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppTokens.card,
+        border: Border(bottom: BorderSide(color: AppTokens.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 4, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: kIsWeb
+                      ? const Align(
+                          alignment: Alignment.centerLeft,
+                          child: ClubLogo(height: 56),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'KAVIJA',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppTokens.ink,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            Text(
+                              subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTokens.ink,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                if (showClose)
+                  IconButton(
+                    tooltip: 'Đóng menu',
+                    onPressed: onClose,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: AppTokens.minTap,
+                      minHeight: AppTokens.minTap,
+                    ),
+                    icon: const Icon(
+                      Icons.close,
+                      color: AppTokens.ink,
+                    ),
+                  ),
+              ],
+            ),
+            if (statusChip != null) ...[
+              const SizedBox(height: 10),
+              AppStatusChip(label: statusChip!),
+            ],
+            if (onPickClub != null) ...[
+              const SizedBox(height: 14),
+              Material(
+                color: AppTokens.paper,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: AppTokens.line),
+                ),
+                child: InkWell(
+                  onTap: onPickClub,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppTokens.minTap,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'CLB: ${selectedClub?.name ?? coachClubs.first.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTokens.ink,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          const Flexible(
+                            child: Text(
+                              'Đổi',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppTokens.ink,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.expand_more,
+                            color: AppTokens.ink,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _LibraryTile extends StatelessWidget {
   const _LibraryTile();
 
   void _open(BuildContext context) {
-    Navigator.of(context).pop();
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold?.isDrawerOpen ?? false) {
+      Navigator.of(context).pop();
+    }
     openThuVienNho();
   }
 
@@ -427,49 +626,59 @@ class _LibraryTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: () => _open(context),
       child: Material(
-        color: kDrawerBackground,
+        color: AppTokens.card,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
-          side: const BorderSide(color: kDrawerLibraryBorder),
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(
+            color: AppTokens.line,
+            width: AppTokens.fieldBorderWidth,
+          ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
           onTap: () => _open(context),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: 96,
-              maxWidth: 96,
-              minHeight: 84,
-            ),
+            constraints: const BoxConstraints(minHeight: AppTokens.minTap),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 9, 4, 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: AppTokens.redSoft,
+                      borderRadius:
+                          BorderRadius.circular(AppTokens.radiusIconBox),
+                    ),
+                    clipBehavior: Clip.antiAlias,
                     child: Image.asset(
                       'assets/images/thu_vien_nho.png',
-                      width: 38,
-                      height: 38,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const Icon(
                         Icons.menu_book_outlined,
-                        size: 38,
-                        color: kDrawerAccent,
+                        size: 18,
+                        color: AppTokens.primary,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Thư viện\nViệt Nhật',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.25,
-                      color: kDrawerText,
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Thư viện nhỏ Việt Nhật',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTokens.ink,
+                      ),
                     ),
+                  ),
+                  const Icon(
+                    Icons.open_in_new,
+                    size: 16,
+                    color: AppTokens.muted,
                   ),
                 ],
               ),
@@ -487,21 +696,15 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 5, 12, 4),
-      decoration: const BoxDecoration(
-        color: kDrawerBackground,
-        border: Border(
-          bottom: BorderSide(color: kDrawerDivider),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
       child: Text(
-        title,
+        title.toUpperCase(),
         style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: kDrawerMuted,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: AppTokens.muted,
+          letterSpacing: 0.8,
         ),
       ),
     );
@@ -515,48 +718,127 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = item.isLogout ? kDrawerLogout : kDrawerText;
+    final selected = item.selected;
+    final color = selected ? AppTokens.primary : AppTokens.ink;
 
     return Semantics(
-      selected: item.selected,
+      selected: selected,
+      button: true,
       child: Material(
-        color: kDrawerBackground,
+        color: AppTokens.paper,
         child: InkWell(
           onTap: item.onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 50),
-            padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
-            decoration: BoxDecoration(
-              border: item.isLogout
-                  ? null
-                  : const Border(
-                      bottom: BorderSide(color: kDrawerDivider),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTokens.minTap),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: selected ? AppTokens.primary : AppTokens.card,
+                      borderRadius:
+                          BorderRadius.circular(AppTokens.radiusIconBox),
+                      border: Border.all(
+                        color: selected ? AppTokens.primary : AppTokens.line,
+                      ),
                     ),
+                    child: Icon(
+                      item.icon,
+                      size: 16,
+                      color: selected ? AppTokens.onPrimary : AppTokens.ink,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  if (item.badgeCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTokens.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${item.badgeCount}',
+                        style: const TextStyle(
+                          color: AppTokens.onPrimary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.label,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DrawerFooter extends StatelessWidget {
+  final bool showLogout;
+  final VoidCallback onLogout;
+
+  const _DrawerFooter({
+    required this.showLogout,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppTokens.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        child: Row(
+          children: [
+            if (showLogout)
+              Flexible(
+                child: TextButton(
+                  onPressed: onLogout,
+                  child: const Text(
+                    'Đăng xuất',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w400,
-                      letterSpacing: 0,
-                      color: color,
+                      color: AppTokens.primary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
                   ),
                 ),
-                if (!item.isLogout)
-                  const Icon(
-                    Icons.chevron_right,
-                    color: kDrawerChevron,
-                    weight: 300,
-                  ),
-              ],
+              )
+            else
+              const SizedBox.shrink(),
+            const Spacer(),
+            const Flexible(
+              child: AppVersionLabel(
+                color: AppTokens.muted,
+                fontSize: 12,
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

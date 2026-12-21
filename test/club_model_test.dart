@@ -1,4 +1,6 @@
+import 'package:clb_app/core/theme/app_tokens.dart';
 import 'package:clb_app/features/clubs/club_model.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -76,5 +78,33 @@ void main() {
     expect(data['coachEmails'], ['x@mail.com']);
     expect(data.containsKey('coachEmail'), isFalse);
     expect(data.containsKey('coachUid'), isFalse);
+  });
+
+  test('đọc colorValue và mặc định đỏ hinomaru khi null', () {
+    final withColor = ClubModel.fromMap('c5', {
+      'name': 'Akabane',
+      'colorValue': 0xFF1E88E5,
+    });
+    expect(withColor.colorValue, 0xFF1E88E5);
+    expect(withColor.color, const Color(0xFF1E88E5));
+
+    final missing = ClubModel.fromMap('c6', {'name': 'Shinjuku'});
+    expect(missing.colorValue, isNull);
+    expect(missing.color, AppTokens.primary);
+    expect(missing.color, const Color(0xFFC8102E));
+
+    final fromNum = ClubModel.fromMap('c7', {'colorValue': 0xFF43A047});
+    expect(fromNum.colorValue, 0xFF43A047);
+  });
+
+  test('toFirestore ghi colorValue khi đã đặt', () {
+    final club = ClubModel.fromMap('c8', {
+      'name': 'Osaka',
+      'colorValue': 0xFFC8102E,
+    });
+    expect(club.toFirestore()['colorValue'], 0xFFC8102E);
+
+    final unset = ClubModel.fromMap('c9', {'name': 'Kobe'});
+    expect(unset.toFirestore().containsKey('colorValue'), isFalse);
   });
 }

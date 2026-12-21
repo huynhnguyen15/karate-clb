@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../shared/widgets/club_logo.dart';
 import 'auth_provider.dart';
 
@@ -124,7 +125,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
+            constraints: const BoxConstraints(maxWidth: AppTokens.formMaxWidth),
             child: Form(
               key: _formKey,
               child: Column(

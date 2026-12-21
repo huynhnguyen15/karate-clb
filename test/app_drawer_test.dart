@@ -1,5 +1,6 @@
 import 'package:clb_app/core/theme/app_theme.dart';
 import 'package:clb_app/features/auth/auth_provider.dart';
+import 'package:clb_app/features/clubs/club_member_model.dart';
 import 'package:clb_app/features/clubs/club_model.dart';
 import 'package:clb_app/features/clubs/club_provider.dart';
 import 'package:clb_app/shared/widgets/app_drawer.dart';
@@ -135,8 +136,9 @@ void main() {
   void expectNoOverflow(WidgetTester tester) {
     expect(tester.takeException(), isNull);
     expect(find.bySemanticsLabel('Thư Viện Nhỏ Việt Nhật'), findsOneWidget);
-    expect(find.text('Thư viện\nViệt Nhật'), findsOneWidget);
-    expect(find.text('Lịch tập luyện'), findsOneWidget);
+    expect(find.text('Thư viện nhỏ Việt Nhật'), findsOneWidget);
+    expect(find.text('Lịch tập'), findsOneWidget);
+    expect(find.text('KAVIJA'), findsOneWidget);
     expect(find.text('KaFINIT'), findsNothing);
     expect(find.text('Quản trị viên'), findsNothing);
     expect(find.text('Huấn luyện viên'), findsNothing);
@@ -149,11 +151,13 @@ void main() {
     expect(closeRight, closeTo(drawerRight, 8));
   }
 
-  void expectSquareDrawer(WidgetTester tester, {required double width}) {
+  void expectRoundedDrawer(WidgetTester tester, {required double width}) {
     final drawer = tester.widget<Drawer>(find.byType(Drawer));
     expect(
       drawer.shape,
-      const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
+      ),
     );
     expect(tester.getSize(find.byType(Drawer)).width, width);
   }
@@ -188,7 +192,7 @@ void main() {
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
-      expectSquareDrawer(tester, width: 320);
+      expectRoundedDrawer(tester, width: 292);
       expect(find.text('Chưa vào CLB'), findsNothing);
       await expectMenuItem(tester, 'Đăng nhập / Đăng ký');
       expect(find.text('Đăng xuất'), findsNothing);
@@ -222,7 +226,7 @@ void main() {
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
-      expectSquareDrawer(tester, width: 320);
+      expectRoundedDrawer(tester, width: 292);
       expect(find.text('Chưa vào CLB'), findsOneWidget);
       await expectMenuItem(tester, 'Đăng ký vào CLB');
       await expectMenuItem(tester, 'Thông tin cá nhân');
@@ -263,8 +267,8 @@ void main() {
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
-      expectSquareDrawer(tester, width: 320);
-      expect(find.text('CLB Karate Tokyo'), findsNothing);
+      expectRoundedDrawer(tester, width: 292);
+      expect(find.text('CLB Karate Tokyo'), findsOneWidget);
       expect(find.text('Chưa vào CLB'), findsNothing);
       await expectMenuItem(tester, 'Nhóm của tôi');
       expect(find.text('Đăng ký vào CLB'), findsNothing);
@@ -293,13 +297,16 @@ void main() {
           ),
           effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
           roleReadyProvider.overrideWithValue(true),
+          allClubMembersStreamProvider.overrideWith(
+            (ref) => Stream.value(const <ClubMemberModel>[]),
+          ),
         ],
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
-      expectSquareDrawer(tester, width: 320);
+      expectRoundedDrawer(tester, width: 292);
       await expectMenuItem(tester, 'Quản lý CLB');
-      await expectMenuItem(tester, 'Danh sách đăng ký');
+      await expectMenuItem(tester, 'Duyệt đăng ký');
       await expectMenuItem(tester, 'Thông tin cá nhân');
       expect(find.text('Admin User'), findsNothing);
       await expectMenuItem(tester, 'Đăng xuất');
@@ -338,11 +345,12 @@ void main() {
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
-      expectSquareDrawer(tester, width: 320);
+      expectRoundedDrawer(tester, width: 292);
       expect(find.text('Chờ duyệt: $longClubName'), findsOneWidget);
       final chipRect = tester.getRect(find.text('Chờ duyệt: $longClubName'));
-      final closeRect = tester.getRect(find.byTooltip('Đóng menu'));
-      expect(chipRect.right, lessThanOrEqualTo(closeRect.left + 0.5));
+      final drawerRect = tester.getRect(find.byType(Drawer));
+      expect(chipRect.left, greaterThanOrEqualTo(drawerRect.left));
+      expect(chipRect.right, lessThanOrEqualTo(drawerRect.right));
       await expectMenuItem(tester, 'Thông tin cá nhân');
       await expectMenuItem(tester, 'Đăng xuất');
     } finally {
@@ -387,16 +395,19 @@ void main() {
           roleReadyProvider.overrideWithValue(true),
           coachClubsProvider.overrideWithValue([club]),
           selectedCoachClubProvider.overrideWithValue(club),
+          clubMembersStreamProvider.overrideWith(
+            (ref, clubId) => Stream.value(const <ClubMemberModel>[]),
+          ),
         ],
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
-      expectSquareDrawer(tester, width: 320);
-      expect(find.textContaining('CLB đang chọn:'), findsNothing);
+      expectRoundedDrawer(tester, width: 292);
+      expect(find.textContaining('CLB:'), findsNothing);
       await expectMenuItem(tester, 'Nhóm của tôi');
-      await expectMenuItem(tester, 'Quản lý nhóm');
-      await expectMenuItem(tester, 'Thành viên CLB');
-      await expectMenuItem(tester, 'Danh sách đăng ký');
+      await expectMenuItem(tester, 'Nhóm tập');
+      await expectMenuItem(tester, 'Thành viên');
+      await expectMenuItem(tester, 'Duyệt đăng ký');
       await expectMenuItem(tester, 'Thông tin cá nhân');
       await expectMenuItem(tester, 'Đăng xuất');
     } finally {
@@ -404,7 +415,7 @@ void main() {
     }
   });
 
-  testWidgets('menu HLV 2 CLB hiện dòng CLB đang chọn', (tester) async {
+  testWidgets('menu HLV 2 CLB hiện ô chọn CLB', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
       final akabane = clubFixture(id: 'akabane', name: 'Akabane');
@@ -426,12 +437,29 @@ void main() {
           roleReadyProvider.overrideWithValue(true),
           coachClubsProvider.overrideWithValue([akabane, shinjuku]),
           selectedCoachClubProvider.overrideWithValue(akabane),
+          clubMembersStreamProvider.overrideWith(
+            (ref, clubId) => Stream.value(const <ClubMemberModel>[]),
+          ),
         ],
       );
       expectNoOverflow(tester);
       expectCloseButtonOnRight(tester);
-      expectSquareDrawer(tester, width: 320);
-      await expectMenuItem(tester, 'CLB đang chọn: Akabane');
+      expectRoundedDrawer(tester, width: 292);
+      await expectMenuItem(tester, 'CLB: Akabane');
+      final picker = tester.widget<Material>(
+        find.ancestor(
+          of: find.text('CLB: Akabane'),
+          matching: find.byType(Material),
+        ).first,
+      );
+      expect(picker.color, AppTokens.paper);
+      expect(
+        picker.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppTokens.line),
+        ),
+      );
       await expectMenuItem(tester, 'Nhóm của tôi');
       await expectMenuItem(tester, 'Đăng xuất');
     } finally {
@@ -439,7 +467,103 @@ void main() {
     }
   });
 
-  testWidgets('drawer rộng tối đa 440 trên màn 1000', (tester) async {
+  testWidgets('menu admin hiện badge số đăng ký pending', (tester) async {
+    await pumpDrawer(
+      tester,
+      textScale: 1,
+      overrides: [
+        isGuestProvider.overrideWithValue(false),
+        isAdminProvider.overrideWithValue(true),
+        isCoachProvider.overrideWithValue(false),
+        isMemberProvider.overrideWithValue(false),
+        userProfileProvider.overrideWith(
+          (ref) => Stream.value({
+            'role': 'admin',
+            'fullName': 'Admin User',
+          }),
+        ),
+        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        roleReadyProvider.overrideWithValue(true),
+        allClubMembersStreamProvider.overrideWith(
+          (ref) => Stream.value([
+            ClubMemberModel(
+              id: '1',
+              clubId: 'akabane',
+              clubName: 'Akabane',
+              regionId: 'kanto',
+              regionName: 'Kanto',
+              userId: 'u1',
+              memberName: 'A',
+              memberEmail: 'a@example.com',
+              status: 'pending',
+              joinedAt: DateTime(2026, 12, 1),
+            ),
+            ClubMemberModel(
+              id: '2',
+              clubId: 'akabane',
+              clubName: 'Akabane',
+              regionId: 'kanto',
+              regionName: 'Kanto',
+              userId: 'u2',
+              memberName: 'B',
+              memberEmail: 'b@example.com',
+              status: 'pending',
+              joinedAt: DateTime(2026, 12, 2),
+            ),
+          ]),
+        ),
+      ],
+    );
+    await expectMenuItem(tester, 'Duyệt đăng ký');
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('đầu menu nền trắng, viền dưới, không vòng tròn đỏ',
+      (tester) async {
+    await pumpDrawer(
+      tester,
+      textScale: 1,
+      overrides: [
+        isGuestProvider.overrideWithValue(true),
+        isAdminProvider.overrideWithValue(false),
+        isCoachProvider.overrideWithValue(false),
+        isMemberProvider.overrideWithValue(false),
+        userProfileProvider.overrideWith((ref) => Stream.value(null)),
+        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        roleReadyProvider.overrideWithValue(true),
+      ],
+    );
+
+    final header = tester.widgetList<DecoratedBox>(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(DecoratedBox),
+      ),
+    ).firstWhere((box) {
+      final decoration = box.decoration;
+      return decoration is BoxDecoration &&
+          decoration.color == AppTokens.card &&
+          decoration.border?.bottom.color == AppTokens.line;
+    });
+    expect(header.decoration, isA<BoxDecoration>());
+
+    expect(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byWidgetPredicate((widget) {
+          if (widget is! Container) return false;
+          final decoration = widget.decoration;
+          return decoration is BoxDecoration &&
+              decoration.shape == BoxShape.circle &&
+              decoration.color == AppTokens.primary;
+        }),
+      ),
+      findsNothing,
+    );
+    expect(tester.widget<Text>(find.text('KAVIJA')).style?.color, AppTokens.ink);
+  });
+
+  testWidgets('drawer rộng tối đa 292 trên màn 1000', (tester) async {
     await pumpDrawer(
       tester,
       size: const Size(1000, 800),
@@ -453,7 +577,7 @@ void main() {
         effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
       ],
     );
-    expectSquareDrawer(tester, width: 440);
+    expectRoundedDrawer(tester, width: 292);
     expect(tester.takeException(), isNull);
   });
 

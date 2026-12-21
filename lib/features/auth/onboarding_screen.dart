@@ -10,6 +10,7 @@ import '../clubs/optional_club_picker.dart';
 import '../guest/guest_user_model.dart';
 import '../guest/guest_user_repository.dart';
 import '../../shared/firestore_error.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/club_logo.dart';
 import 'account_profile_form.dart';
 import 'auth_provider.dart';
@@ -202,7 +203,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         ],
       ),
-      body: Form(
+      body: FormWidthLimit(
+        child: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -265,6 +267,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 16),
           ],
         ),
+      ),
       ),
     );
   }
