@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import '../auth/auth_provider.dart';
 import '../clubs/coach_access.dart';
@@ -23,7 +24,9 @@ class AnnouncementScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Thông báo')),
-      drawer: const AppDrawer(),
+      drawer: showManagementDrawer(isAdmin: isAdmin, isCoach: isCoach)
+          ? const AppDrawer()
+          : null,
       body: announcementsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => StreamErrorView(error: e),

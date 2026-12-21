@@ -29,6 +29,7 @@ import '../../features/groups/group_picker_screen.dart';
 import '../../features/schedule/calendar_screen.dart';
 import '../../features/schedule/session_form_screen.dart';
 import '../../features/schedule/session_model.dart';
+import '../../shared/widgets/app_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh();
@@ -95,13 +96,40 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const CalendarScreen(),
-      ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, state) => const CalendarScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/announcements',
+                builder: (context, state) => const AnnouncementScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (context, state) => const ProfileScreen(),
+              ),
+              GoRoute(
+                path: '/login',
+                builder: (context, state) => const LoginScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: '/signup',
@@ -116,10 +144,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const OnboardingScreen(),
       ),
       GoRoute(
-        path: '/profile',
-        builder: (context, state) => const ProfileScreen(),
-      ),
-      GoRoute(
         path: '/club/join',
         builder: (context, state) => const ClubJoinScreen(),
       ),
@@ -129,10 +153,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           clubId: state.uri.queryParameters['clubId'] ?? '',
           email: state.uri.queryParameters['email'] ?? '',
         ),
-      ),
-      GoRoute(
-        path: '/announcements',
-        builder: (context, state) => const AnnouncementScreen(),
       ),
       GoRoute(
         path: '/announcements/new',

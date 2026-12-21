@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../shared/widgets/app_drawer.dart';
 import '../../shared/widgets/stream_error_view.dart';
 import 'guest_schedule_model.dart';
 import 'guest_schedule_provider.dart';
@@ -67,7 +66,6 @@ class _GuestScheduleScreenState extends ConsumerState<GuestScheduleScreen> {
             ),
         ],
       ),
-      drawer: const AppDrawer(),
       body: Column(
         children: [
           // Search bar

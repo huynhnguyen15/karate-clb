@@ -15,6 +15,7 @@ import 'session_model.dart';
 import '../../shared/linked_notes.dart';
 import '../../shared/open_library.dart';
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/loading_widget.dart';
 import '../../shared/widgets/stream_error_view.dart';
 
@@ -58,7 +59,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         ],
       ),
-      drawer: const AppDrawer(),
+      drawer: showManagementDrawer(isAdmin: isAdmin, isCoach: isCoach)
+          ? const AppDrawer()
+          : null,
       body: sessionsAsync.when(
         loading: () => const LoadingWidget(),
         error: (e, _) => StreamErrorView(error: e),
