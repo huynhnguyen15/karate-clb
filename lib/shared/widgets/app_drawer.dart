@@ -50,12 +50,23 @@ class AppDrawer extends ConsumerWidget {
         isCoach ? ref.watch(coachClubsProvider) : const <ClubModel>[];
     final selectedClub =
         isCoach ? ref.watch(selectedCoachClubProvider) : null;
-    final clubName = ref.watch(currentUserClubNameProvider);
+    final clubName = _headerClubName(
+      isCoach: isCoach,
+      isMember: isMember,
+      selectedClub: selectedClub,
+      membership: membership,
+      profile: profile,
+    );
     final statusChip = _statusChipForMember(
       isMember: isMember,
       membership: membership,
     );
-    final pendingCount = _pendingRegistrationCount(ref, isAdmin, isCoach);
+    final pendingCount = _pendingRegistrationCount(
+      ref,
+      isAdmin: isAdmin,
+      isCoach: isCoach,
+      coachClubId: selectedClub?.id,
+    );
     final sections = _sectionsForRole(
       context: context,
       ref: ref,
@@ -135,20 +146,39 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
-  int _pendingRegistrationCount(WidgetRef ref, bool isAdmin, bool isCoach) {
+  int _pendingRegistrationCount(
+    WidgetRef ref, {
+    required bool isAdmin,
+    required bool isCoach,
+    required String? coachClubId,
+  }) {
     if (isAdmin) {
       final members =
           ref.watch(allClubMembersStreamProvider).valueOrNull ?? const [];
       return members.where((m) => m.status == 'pending').length;
     }
     if (isCoach) {
-      final clubId = ref.watch(currentUserClubIdProvider) ?? '';
+      final clubId = coachClubId ?? '';
       if (clubId.isEmpty) return 0;
       final members =
           ref.watch(clubMembersStreamProvider(clubId)).valueOrNull ?? const [];
       return members.where((m) => m.status == 'pending').length;
     }
     return 0;
+  }
+
+  String? _headerClubName({
+    required bool isCoach,
+    required bool isMember,
+    required ClubModel? selectedClub,
+    required MyClubMembership membership,
+    required Map<String, dynamic>? profile,
+  }) {
+    if (isCoach) return selectedClub?.name;
+    if (isMember && membership.isActive) {
+      return membership.clubName ?? profile?['clubName'] as String?;
+    }
+    return profile?['clubName'] as String?;
   }
 
   Future<void> _pickCoachClub(
@@ -464,7 +494,7 @@ class _DrawerHeader extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 8, 18),
+              padding: const EdgeInsets.fromLTRB(18, 18, 4, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -482,6 +512,8 @@ class _DrawerHeader extends StatelessWidget {
                                 children: [
                                   const Text(
                                     'KAVIJA',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: AppTokens.onPrimary,
                                       fontWeight: FontWeight.w800,
@@ -507,6 +539,12 @@ class _DrawerHeader extends StatelessWidget {
                         IconButton(
                           tooltip: 'Đóng menu',
                           onPressed: onClose,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: AppTokens.minTap,
+                            minHeight: AppTokens.minTap,
+                          ),
                           icon: const Icon(
                             Icons.close,
                             color: AppTokens.onPrimary,
@@ -548,12 +586,16 @@ class _DrawerHeader extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const Text(
-                                  'Đổi',
-                                  style: TextStyle(
-                                    color: AppTokens.onPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                const Flexible(
+                                  child: Text(
+                                    'Đổi',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppTokens.onPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                                 const Icon(
@@ -637,6 +679,8 @@ class _LibraryTile extends StatelessWidget {
                   const Expanded(
                     child: Text(
                       'Thư viện nhỏ Việt Nhật',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -783,23 +827,29 @@ class _DrawerFooter extends StatelessWidget {
         child: Row(
           children: [
             if (showLogout)
-              TextButton(
-                onPressed: onLogout,
-                child: const Text(
-                  'Đăng xuất',
-                  style: TextStyle(
-                    color: AppTokens.primary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+              Flexible(
+                child: TextButton(
+                  onPressed: onLogout,
+                  child: const Text(
+                    'Đăng xuất',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppTokens.primary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               )
             else
               const SizedBox.shrink(),
             const Spacer(),
-            const AppVersionLabel(
-              color: AppTokens.muted,
-              fontSize: 12,
+            const Flexible(
+              child: AppVersionLabel(
+                color: AppTokens.muted,
+                fontSize: 12,
+              ),
             ),
           ],
         ),

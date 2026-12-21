@@ -2,6 +2,7 @@ import 'package:clb_app/core/theme/app_theme.dart';
 import 'package:clb_app/features/announcements/announcement_provider.dart';
 import 'package:clb_app/features/auth/auth_provider.dart';
 import 'package:clb_app/features/clubs/club_provider.dart';
+import 'package:clb_app/features/groups/group_provider.dart';
 import 'package:clb_app/features/schedule/calendar_screen.dart';
 import 'package:clb_app/features/schedule/schedule_provider.dart';
 import 'package:clb_app/features/schedule/session_model.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 SessionModel _sessionOn(DateTime day) {
   return SessionModel(
@@ -33,6 +35,10 @@ void main() {
 
   setUpAll(() async {
     await initializeDateFormatting('vi_VN', null);
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
   });
 
   Future<void> pumpCalendar(
@@ -73,6 +79,8 @@ void main() {
           sessionsStreamProvider.overrideWith(
             (ref) => Stream.value(sessions),
           ),
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+          userProfileProvider.overrideWith((ref) => Stream.value(null)),
           isGuestProvider.overrideWithValue(guest),
           isAdminProvider.overrideWithValue(false),
           isCoachProvider.overrideWithValue(false),
@@ -83,6 +91,8 @@ void main() {
           myPendingCoachInvitesProvider.overrideWith(
             (ref) => Stream.value(const []),
           ),
+          groupsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          currentUserGroupIdsProvider.overrideWithValue(const <String>{}),
           filteredAnnouncementsProvider.overrideWithValue(const []),
         ],
         child: MaterialApp.router(

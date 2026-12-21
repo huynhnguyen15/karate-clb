@@ -135,26 +135,38 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: kApprovedStatusChipBackground,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: kApprovedStatusChipForeground.withValues(alpha: 0.5),
-        ),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        softWrap: false,
-        style: const TextStyle(
-          color: kApprovedStatusChipForeground,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final chip = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: kApprovedStatusChipBackground,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: kApprovedStatusChipForeground.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            softWrap: false,
+            style: const TextStyle(
+              color: kApprovedStatusChipForeground,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
+        if (!constraints.hasBoundedWidth) return chip;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+            child: chip,
+          ),
+        );
+      },
     );
   }
 }

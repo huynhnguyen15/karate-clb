@@ -417,30 +417,32 @@ class _DayCell extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(2, 4, 2, 2),
-              child: Column(
-                children: [
-                  Text(
-                    '${day.day}',
-                    style: TextStyle(
-                      color: numberColor,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      height: 1,
-                    ),
-                  ),
-                  for (final session in visible)
-                    _SessionChip(session: session, roomy: roomy),
-                  if (extra > 0)
+              child: ClipRect(
+                child: Column(
+                  children: [
                     Text(
-                      '+$extra',
+                      '${day.day}',
                       style: TextStyle(
-                        color: today ? AppTokens.onPrimary : AppTokens.ink2,
-                        fontSize: AppTokens.chipTime,
-                        fontWeight: FontWeight.w700,
-                        height: 1.1,
+                        color: numberColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        height: 1,
                       ),
                     ),
-                ],
+                    for (final session in visible)
+                      _SessionChip(session: session, roomy: roomy),
+                    if (extra > 0)
+                      Text(
+                        '+$extra',
+                        style: TextStyle(
+                          color: today ? AppTokens.onPrimary : AppTokens.ink2,
+                          fontSize: AppTokens.chipTime,
+                          fontWeight: FontWeight.w700,
+                          height: 1.1,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -817,22 +819,26 @@ class SessionAgendaCard extends StatelessWidget {
                           ),
                         ),
                         if (session.clubName.isNotEmpty)
-                          Container(
-                            margin: const EdgeInsets.only(left: 8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTokens.redSoft,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              session.clubName,
-                              style: const TextStyle(
-                                color: AppTokens.primary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Container(
+                              margin: const EdgeInsets.only(left: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTokens.redSoft,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                session.clubName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppTokens.primary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),

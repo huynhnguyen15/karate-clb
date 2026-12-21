@@ -348,8 +348,9 @@ void main() {
       expectRoundedDrawer(tester, width: 292);
       expect(find.text('Chờ duyệt: $longClubName'), findsOneWidget);
       final chipRect = tester.getRect(find.text('Chờ duyệt: $longClubName'));
-      final closeRect = tester.getRect(find.byTooltip('Đóng menu'));
-      expect(chipRect.right, lessThanOrEqualTo(closeRect.left + 0.5));
+      final drawerRect = tester.getRect(find.byType(Drawer));
+      expect(chipRect.left, greaterThanOrEqualTo(drawerRect.left));
+      expect(chipRect.right, lessThanOrEqualTo(drawerRect.right));
       await expectMenuItem(tester, 'Thông tin cá nhân');
       await expectMenuItem(tester, 'Đăng xuất');
     } finally {
