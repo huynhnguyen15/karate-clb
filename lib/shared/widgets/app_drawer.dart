@@ -823,12 +823,16 @@ class _DrawerFooter extends StatelessWidget {
                       ),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text(
-                      'Đăng xuất',
-                      style: TextStyle(
-                        color: AppTokens.primary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Đăng xuất',
+                        style: TextStyle(
+                          color: AppTokens.primary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
