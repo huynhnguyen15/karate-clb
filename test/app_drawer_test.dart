@@ -5,7 +5,9 @@ import 'package:clb_app/features/clubs/club_model.dart';
 import 'package:clb_app/features/clubs/club_provider.dart';
 import 'package:clb_app/shared/widgets/app_drawer.dart';
 import 'package:clb_app/shared/widgets/app_version_label.dart';
+import 'package:clb_app/shared/widgets/club_logo.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -139,6 +141,7 @@ void main() {
     expect(find.text('Thư viện nhỏ Việt Nhật'), findsOneWidget);
     expect(find.text('Lịch tập'), findsOneWidget);
     expect(find.text('KAVIJA'), findsOneWidget);
+    expect(find.byType(ClubLogo), findsNothing);
     expect(find.text('KaFINIT'), findsNothing);
     expect(find.text('Quản trị viên'), findsNothing);
     expect(find.text('Huấn luyện viên'), findsNothing);
@@ -173,6 +176,76 @@ void main() {
     );
     expect(find.text(text), findsOneWidget);
     expect(tester.takeException(), isNull);
+  }
+
+  void expectLogoutFullyVisible(WidgetTester tester) {
+    final finder = find.text('Đăng xuất');
+    expect(finder, findsOneWidget);
+    final text = tester.widget<Text>(finder);
+    expect(text.data, 'Đăng xuất');
+    expect(text.overflow, isNot(TextOverflow.ellipsis));
+    expect(text.maxLines, isNull);
+
+    final paragraph = tester.renderObject<RenderParagraph>(finder);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(
+      paragraph.size.width,
+      greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity) - 0.5),
+    );
+
+    final drawerRect = tester.getRect(find.byType(AppDrawer));
+    final logoutRect = tester.getRect(finder);
+    expect(logoutRect.left, greaterThanOrEqualTo(drawerRect.left));
+    expect(logoutRect.right, lessThanOrEqualTo(drawerRect.right));
+    expect(tester.takeException(), isNull);
+  }
+
+  Future<void> pumpPersistentDrawer(
+    WidgetTester tester, {
+    required List<Override> overrides,
+    Size size = const Size(1000, 800),
+    double textScale = 1.5,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const Scaffold(
+            body: Row(
+              children: [
+                AppDrawer(persistent: true),
+                Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp.router(
+          theme: appTheme,
+          routerConfig: router,
+          builder: (context, child) {
+            return MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: child!,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
   }
 
   testWidgets('menu khách 320x568 không overflow', (tester) async {
@@ -231,6 +304,7 @@ void main() {
       await expectMenuItem(tester, 'Đăng ký vào CLB');
       await expectMenuItem(tester, 'Thông tin cá nhân');
       await expectMenuItem(tester, 'Đăng xuất');
+      expectLogoutFullyVisible(tester);
       expect(find.text('Nguyễn Văn A'), findsNothing);
     } finally {
       semantics.dispose();
@@ -560,7 +634,69 @@ void main() {
       ),
       findsNothing,
     );
-    expect(tester.widget<Text>(find.text('KAVIJA')).style?.color, AppTokens.ink);
+    final title = tester.widget<Text>(find.text('KAVIJA'));
+    expect(title.style?.color, AppTokens.ink);
+    expect(title.style?.fontSize, 18);
+    expect(title.style?.fontWeight, FontWeight.w800);
+    expect(find.byType(ClubLogo), findsNothing);
+    expect(find.text('Karatedo Akabane'), findsOneWidget);
+  });
+
+  testWidgets('chân menu hiện đủ chữ Đăng xuất ở 320px textScale 1.5',
+      (tester) async {
+    await pumpDrawer(
+      tester,
+      size: const Size(320, 568),
+      textScale: 1.5,
+      overrides: [
+        isGuestProvider.overrideWithValue(false),
+        isAdminProvider.overrideWithValue(false),
+        isCoachProvider.overrideWithValue(false),
+        isMemberProvider.overrideWithValue(true),
+        userProfileProvider.overrideWith(
+          (ref) => Stream.value({
+            'role': 'member_user',
+            'fullName': 'Nguyễn Văn A',
+          }),
+        ),
+        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        roleReadyProvider.overrideWithValue(true),
+      ],
+    );
+    expectLogoutFullyVisible(tester);
+    expect(find.text('0.0.1'), findsOneWidget);
+    final logoutRight = tester.getRect(find.text('Đăng xuất')).right;
+    final versionLeft = tester.getRect(find.text('0.0.1')).left;
+    expect(versionLeft, greaterThan(logoutRight));
+  });
+
+  testWidgets('cột trái web hiện tên chữ, không logo, đủ chữ Đăng xuất',
+      (tester) async {
+    await pumpPersistentDrawer(
+      tester,
+      overrides: [
+        isGuestProvider.overrideWithValue(false),
+        isAdminProvider.overrideWithValue(false),
+        isCoachProvider.overrideWithValue(false),
+        isMemberProvider.overrideWithValue(true),
+        userProfileProvider.overrideWith(
+          (ref) => Stream.value({
+            'role': 'member_user',
+            'fullName': 'Nguyễn Văn A',
+          }),
+        ),
+        effectiveClubMembershipProvider.overrideWithValue(MyClubMembership.none),
+        roleReadyProvider.overrideWithValue(true),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ClubLogo), findsNothing);
+    expect(find.text('KAVIJA'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('KAVIJA')).style?.fontSize, 18);
+    expect(find.byTooltip('Đóng menu'), findsNothing);
+    expect(tester.getSize(find.byType(AppDrawer)).width, 250);
+    expectLogoutFullyVisible(tester);
+    expect(find.text('0.0.1'), findsOneWidget);
   });
 
   testWidgets('drawer rộng tối đa 292 trên màn 1000', (tester) async {

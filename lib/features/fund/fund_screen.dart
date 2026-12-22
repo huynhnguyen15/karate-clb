@@ -427,7 +427,7 @@ class _FundScreenState extends ConsumerState<FundScreen> {
     final label = {'san': 'Sân', 'khac': 'Khác', 'sinhhoat': 'Sinh hoạt'}[category]!;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('$label — T$month/$year'),
         content: TextField(
           controller: ctrl,
@@ -438,10 +438,10 @@ class _FundScreenState extends ConsumerState<FundScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Hủy')),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Lưu')),
         ],
       ),
@@ -472,7 +472,7 @@ class _FundScreenState extends ConsumerState<FundScreen> {
     final feeCtrl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Thêm thành viên'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -493,10 +493,10 @@ class _FundScreenState extends ConsumerState<FundScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Hủy')),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Thêm')),
         ],
       ),
@@ -520,19 +520,19 @@ class _FundScreenState extends ConsumerState<FundScreen> {
       BuildContext context, FundMember member) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => SafeArea(
+      builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Sửa thông tin'),
-              onTap: () => Navigator.pop(context, 'edit'),
+              onTap: () => Navigator.pop(sheetContext, 'edit'),
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline, color: Colors.red),
               title: const Text('Xóa', style: TextStyle(color: Colors.red)),
-              onTap: () => Navigator.pop(context, 'delete'),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
             ),
           ],
         ),
@@ -548,16 +548,16 @@ class _FundScreenState extends ConsumerState<FundScreen> {
   Future<void> _confirmDelete(BuildContext context, FundMember member) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Xóa thành viên?'),
         content: Text('Xóa "${member.name}" khỏi danh sách quỹ?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Hủy')),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Xóa')),
         ],
       ),
@@ -573,7 +573,7 @@ class _FundScreenState extends ConsumerState<FundScreen> {
     final feeCtrl = TextEditingController(text: '${member.monthlyFee}');
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Sửa thành viên'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -594,10 +594,10 @@ class _FundScreenState extends ConsumerState<FundScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Hủy')),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Lưu')),
         ],
       ),

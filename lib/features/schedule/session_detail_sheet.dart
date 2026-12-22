@@ -127,16 +127,16 @@ class SessionDetailSheet extends ConsumerWidget {
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Xóa buổi tập?'),
         content: Text('Xóa "${session.title}"?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Hủy')),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.red[400]),
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Xóa')),
         ],
       ),

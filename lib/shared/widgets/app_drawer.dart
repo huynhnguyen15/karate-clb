@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +10,6 @@ import '../../features/clubs/club_provider.dart';
 import '../open_library.dart';
 import 'app_page_header.dart';
 import 'app_version_label.dart';
-import 'club_logo.dart';
 
 class AppDrawer extends ConsumerWidget {
   final bool persistent;
@@ -482,7 +480,7 @@ class _DrawerHeader extends StatelessWidget {
         border: Border(bottom: BorderSide(color: AppTokens.line)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 4, 18),
+        padding: const EdgeInsets.fromLTRB(18, 10, 4, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -490,37 +488,32 @@ class _DrawerHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: kIsWeb
-                      ? const Align(
-                          alignment: Alignment.centerLeft,
-                          child: ClubLogo(height: 56),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'KAVIJA',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppTokens.ink,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            Text(
-                              subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppTokens.ink,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'KAVIJA',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppTokens.ink,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          letterSpacing: 0.5,
                         ),
+                      ),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppTokens.ink,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 if (showClose)
                   IconButton(
@@ -814,29 +807,42 @@ class _DrawerFooter extends StatelessWidget {
         child: Row(
           children: [
             if (showLogout)
-              Flexible(
-                child: TextButton(
-                  onPressed: onLogout,
-                  child: const Text(
-                    'Đăng xuất',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppTokens.primary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: onLogout,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(
+                        AppTokens.minTap,
+                        AppTokens.minTap,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Đăng xuất',
+                        style: TextStyle(
+                          color: AppTokens.primary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               )
             else
-              const SizedBox.shrink(),
-            const Spacer(),
-            const Flexible(
-              child: AppVersionLabel(
-                color: AppTokens.muted,
-                fontSize: 12,
-              ),
+              const Spacer(),
+            const AppVersionLabel(
+              color: AppTokens.muted,
+              fontSize: 12,
             ),
           ],
         ),

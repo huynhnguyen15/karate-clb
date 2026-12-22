@@ -72,7 +72,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         TextEditingController(text: _emailCtrl.text.trim());
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Quên mật khẩu'),
         content: TextField(
           controller: emailCtrl,
@@ -86,10 +86,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Hủy')),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Gửi')),
         ],
       ),
