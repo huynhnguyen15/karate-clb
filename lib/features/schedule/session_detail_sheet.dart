@@ -60,6 +60,7 @@ class SessionDetailSheet extends ConsumerWidget {
                     fontWeight: FontWeight.bold,
                   )),
           const SizedBox(height: 12),
+          _InfoRow(Icons.sports_martial_arts, session.type.label),
           _InfoRow(Icons.calendar_today, dateStr),
           _InfoRow(Icons.access_time,
               '${session.startTime} - ${session.endTime}'),

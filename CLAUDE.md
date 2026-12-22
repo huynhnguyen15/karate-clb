@@ -60,6 +60,8 @@ lib/
 **Provider chain mẫu (Schedule):**
 `sessionStream` → `filteredSessions` → `filteredSessionsByDate` → `selectedDaySessions`
 
+Lịch tập có hai mục **Phong trào** / **Thi đấu** (`selectedSessionTypeProvider`), lọc theo `sessions.type`: `phong_trao` | `thi_dau`. Buổi cũ không có `type`: tên chứa "thi đấu" thì vào Thi đấu, còn lại là Phong trào.
+
 ---
 
 ## Bốn vai trò người dùng

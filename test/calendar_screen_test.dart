@@ -14,10 +14,15 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-SessionModel _sessionOn(DateTime day) {
+SessionModel _sessionOn(
+  DateTime day, {
+  String title = 'Tập chung CLB',
+  SessionType type = SessionType.casual,
+}) {
   return SessionModel(
-    id: 's1',
-    title: 'Tập chung CLB',
+    id: title,
+    title: title,
+    type: type,
     date: DateTime(day.year, day.month, day.day),
     startTime: '18:30',
     endTime: '21:00',
@@ -143,5 +148,52 @@ void main() {
 
     expect(find.text('18:30'), findsWidgets);
     expect(find.text('Akabane'), findsWidgets);
+  });
+
+  testWidgets('hai mục Phong trào và Thi đấu lọc đúng buổi', (tester) async {
+    final day = sessionDayKey(DateTime.now());
+    await pumpCalendar(
+      tester,
+      sessions: [
+        _sessionOn(day, title: 'Buổi A'),
+        _sessionOn(day, title: 'Buổi B', type: SessionType.competition),
+      ],
+    );
+
+    expect(find.text('Buổi A'), findsOneWidget);
+    expect(find.text('Buổi B'), findsNothing);
+
+    await tester.tap(find.text('Thi đấu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buổi A'), findsNothing);
+    expect(find.text('Buổi B'), findsOneWidget);
+
+    await tester.tap(find.text('Phong trào'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buổi A'), findsOneWidget);
+    expect(find.text('Buổi B'), findsNothing);
+  });
+
+  test('type lưu và đọc lại đúng, buổi cũ suy từ tên', () {
+    final day = DateTime(2026, 12, 27);
+    for (final type in SessionType.values) {
+      final saved = _sessionOn(day, type: type).toFirestore();
+      expect(
+        SessionType.fromFirestore(saved['type'] as String?, title: 'x'),
+        type,
+      );
+    }
+    expect(
+      SessionType.fromFirestore(null, title: 'Phong trào'),
+      SessionType.casual,
+    );
+    expect(
+      SessionType.fromFirestore(null, title: 'Tập Thi Đấu'),
+      SessionType.competition,
+    );
+    expect(
+      SessionType.fromFirestore('phong_trao', title: 'Thi đấu'),
+      SessionType.casual,
+    );
   });
 }

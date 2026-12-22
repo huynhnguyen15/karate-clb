@@ -33,6 +33,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
   late TextEditingController _locationCtrl;
   late TextEditingController _notesCtrl;
   late DateTime _selectedDate;
+  late SessionType _type;
   TimeOfDay _startTime = const TimeOfDay(hour: 7, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 9, minute: 0);
   String? _selectedClubId;
@@ -51,6 +52,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
     _locationCtrl = TextEditingController(text: s?.location ?? '');
     _notesCtrl = TextEditingController(text: s?.notes ?? '');
     _selectedDate = s?.date ?? widget.initialDate ?? DateTime.now();
+    _type = s?.type ?? ref.read(selectedSessionTypeProvider);
     if (s != null) {
       _startTime = _parseTime(s.startTime);
       _endTime = _parseTime(s.endTime);
@@ -186,6 +188,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
       if (_isEditing) {
         final updated = widget.session!.copyWith(
           title: _titleCtrl.text.trim(),
+          type: _type,
           date: _selectedDate,
           startTime: _formatTime(_startTime),
           endTime: _formatTime(_endTime),
@@ -202,6 +205,7 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
         final newSession = SessionModel(
           id: '',
           title: _titleCtrl.text.trim(),
+          type: _type,
           date: _selectedDate,
           startTime: _formatTime(_startTime),
           endTime: _formatTime(_endTime),
@@ -267,6 +271,24 @@ class _SessionFormScreenState extends ConsumerState<SessionFormScreen> {
               ),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Vui lòng nhập tên' : null,
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<SessionType>(
+              key: const ValueKey('session-type-dropdown'),
+              initialValue: _type,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Loại buổi tập *',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.sports_martial_arts),
+              ),
+              items: [
+                for (final type in SessionType.values)
+                  DropdownMenuItem(value: type, child: Text(type.label)),
+              ],
+              onChanged: (type) {
+                if (type != null) setState(() => _type = type);
+              },
             ),
             const SizedBox(height: 16),
             InkWell(

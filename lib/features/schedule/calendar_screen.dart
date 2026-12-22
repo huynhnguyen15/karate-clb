@@ -97,6 +97,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 const CoachInviteBannerList(),
                 if (isMember && !membership.isActive)
                   _ClubStatusBanner(membership: membership),
+                const _SessionTypeTabs(),
                 _MonthHeader(
                   month: _focusedDay,
                   onPrevious: () => _shiftMonth(-1),
@@ -168,17 +169,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 if (monthClubs.isNotEmpty) _ClubLegend(clubs: monthClubs),
                 if (isGuest) const _GuestLoginBanner(),
                 if (!wide)
-                  Expanded(
-                    child: _DayAgenda(
-                      selectedDay: _selectedDay,
-                      sessions: selectedSessions,
-                      upcoming: upcoming,
-                    ),
+                  _DayAgenda(
+                    selectedDay: _selectedDay,
+                    sessions: selectedSessions,
+                    upcoming: upcoming,
                   ),
               ],
             );
 
-            if (!wide) return calendarColumn;
+            // Cuộn cả màn để danh sách buổi không bị ép khi tháng có 6 tuần.
+            if (!wide) return SingleChildScrollView(child: calendarColumn);
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,6 +291,44 @@ String _weekdayDateLabel(DateTime day) {
     'Chủ nhật',
   ];
   return '${names[day.weekday - 1]}, ${DateFormat('dd/MM').format(day)}';
+}
+
+/// Hai mục của lịch tập: Phong trào và Thi đấu.
+class _SessionTypeTabs extends ConsumerWidget {
+  const _SessionTypeTabs();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(selectedSessionTypeProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<SessionType>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            minimumSize: const Size(0, AppTokens.minTap),
+            backgroundColor: AppTokens.card,
+            foregroundColor: AppTokens.ink2,
+            selectedBackgroundColor: AppTokens.primary,
+            selectedForegroundColor: AppTokens.onPrimary,
+            side: const BorderSide(color: AppTokens.line),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          segments: [
+            for (final type in SessionType.values)
+              ButtonSegment(value: type, label: Text(type.label)),
+          ],
+          selected: {selected},
+          onSelectionChanged: (types) => ref
+              .read(selectedSessionTypeProvider.notifier)
+              .state = types.first,
+        ),
+      ),
+    );
+  }
 }
 
 class _MonthHeader extends StatelessWidget {
@@ -713,9 +751,8 @@ class _DayAgenda extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (sessions.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-        children: [
+      return _agendaColumn(
+        [
           const _SectionLabel('Sắp tới'),
           if (upcoming.isEmpty)
             const Padding(
@@ -735,12 +772,21 @@ class _DayAgenda extends StatelessWidget {
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-      children: [
+    return _agendaColumn(
+      [
         _SectionLabel(_weekdayDateLabel(selectedDay)),
         for (final session in sessions) SessionAgendaCard(session: session),
       ],
+    );
+  }
+
+  Widget _agendaColumn(List<Widget> children) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
     );
   }
 }

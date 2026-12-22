@@ -1,9 +1,31 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+/// Loại buổi tập, tương ứng hai mục trên màn Lịch tập.
+enum SessionType {
+  casual('phong_trao', 'Phong trào'),
+  competition('thi_dau', 'Thi đấu');
+
+  /// Giá trị lưu ở Firestore `sessions/{id}.type`.
+  final String value;
+  final String label;
+
+  const SessionType(this.value, this.label);
+
+  /// Buổi cũ chưa có `type`: tên chứa "thi đấu" thì vào Thi đấu, còn lại
+  /// là Phong trào.
+  static SessionType fromFirestore(String? value, {required String title}) {
+    for (final type in values) {
+      if (type.value == value) return type;
+    }
+    return title.toLowerCase().contains('thi đấu') ? competition : casual;
+  }
+}
+
 class SessionModel {
   final String id;
   final String title;
+  final SessionType type;
   final DateTime date;
   final String startTime;
   final String endTime;
@@ -20,6 +42,7 @@ class SessionModel {
   const SessionModel({
     required this.id,
     required this.title,
+    this.type = SessionType.casual,
     required this.date,
     required this.startTime,
     required this.endTime,
@@ -47,6 +70,10 @@ class SessionModel {
     return SessionModel(
       id: doc.id,
       title: data['title'] as String,
+      type: SessionType.fromFirestore(
+        data['type'] as String?,
+        title: data['title'] as String,
+      ),
       date: (data['date'] as Timestamp).toDate(),
       startTime: data['startTime'] as String,
       endTime: data['endTime'] as String,
@@ -64,6 +91,7 @@ class SessionModel {
 
   Map<String, dynamic> toFirestore() => {
         'title': title,
+        'type': type.value,
         'date': Timestamp.fromDate(date),
         'startTime': startTime,
         'endTime': endTime,
@@ -80,6 +108,7 @@ class SessionModel {
 
   SessionModel copyWith({
     String? title,
+    SessionType? type,
     DateTime? date,
     String? startTime,
     String? endTime,
@@ -94,6 +123,7 @@ class SessionModel {
     return SessionModel(
       id: id,
       title: title ?? this.title,
+      type: type ?? this.type,
       date: date ?? this.date,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,

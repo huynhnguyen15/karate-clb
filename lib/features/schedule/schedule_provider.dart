@@ -31,9 +31,16 @@ final sessionsByDateProvider = Provider<Map<DateTime, List<SessionModel>>>((ref)
   return map;
 });
 
-// Sessions filtered theo role và group user đã chọn
+/// Mục đang xem trên lịch tập: Phong trào hoặc Thi đấu.
+final selectedSessionTypeProvider =
+    StateProvider<SessionType>((ref) => SessionType.casual);
+
+// Sessions filtered theo mục đang xem, role và group user đã chọn
 final filteredSessionsProvider = Provider<List<SessionModel>>((ref) {
-  final all = ref.watch(sessionsStreamProvider).valueOrNull ?? [];
+  final type = ref.watch(selectedSessionTypeProvider);
+  final all = (ref.watch(sessionsStreamProvider).valueOrNull ?? [])
+      .where((s) => s.type == type)
+      .toList();
   final selectedIds = ref.watch(selectedGroupIdsProvider);
   final isMember = ref.watch(isMemberProvider);
   final membership = ref.watch(effectiveClubMembershipProvider);

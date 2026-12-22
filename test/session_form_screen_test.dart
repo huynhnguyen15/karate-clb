@@ -125,6 +125,7 @@ void main() {
     final session = SessionModel(
       id: 's1',
       title: 'Tập cũ',
+      type: SessionType.competition,
       date: DateTime(2026, 4, 1),
       startTime: '18:30',
       endTime: '21:00',
@@ -149,6 +150,10 @@ void main() {
       find.byKey(const ValueKey('session-club-dropdown')),
     );
     expect(field.value, isNull);
+    final typeField = tester.state<FormFieldState<SessionType>>(
+      find.byKey(const ValueKey('session-type-dropdown')),
+    );
+    expect(typeField.value, SessionType.competition);
 
     await tester.tap(find.text('Cập nhật'));
     await tester.pumpAndSettle();
